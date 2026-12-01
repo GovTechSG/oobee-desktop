@@ -42,6 +42,20 @@
   --a11y-headings: 'PT Sans Bold';
 }
 
+/* PT Sans / Open Sans have no Japanese glyphs. Fall back to the OS Japanese
+   UI fonts (macOS: Hiragino, Windows: Yu Gothic UI / Meiryo). */
+:root:lang(ja) {
+  --a11y-regular-paragraph: 'PT Sans', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  --a11y-headings: 'PT Sans Bold', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', sans-serif;
+}
+
+:lang(ja) body,
+:lang(ja) button,
+:lang(ja) input,
+:lang(ja) select {
+  font-family: var(--a11y-regular-paragraph);
+}
+
 #root {
   min-height: 100vh;
   width: 100vw;

@@ -1,4 +1,5 @@
 import services from "../../services";
+import { useTranslation } from "../../i18n";
 
 const UserDetailsForm = ({
   formID,
@@ -13,15 +14,14 @@ const UserDetailsForm = ({
   setEmailInputErrorMessage,
   isOnboarding,
 }) => {
+  const { t } = useTranslation();
   const userFormClassName = isOnboarding
     ? "user-form fade-in-left"
     : "user-form";
 
   const validateName = () => {
     if (!services.isValidName(name)) {
-      setNameInputErrorMessage(
-        "Only printable characters excluding <>'\"\\/;|&!$*{}()[\\]\\r\\n\\$ are allowed"
-      );
+      setNameInputErrorMessage(t("userForm.invalidName"));
       return false;
     }
 
@@ -30,7 +30,7 @@ const UserDetailsForm = ({
 
   const validateEmail = () => {
     if (!services.isValidEmail(email)) {
-      setEmailInputErrorMessage("Invalid email address.");
+      setEmailInputErrorMessage(t("userForm.invalidEmail"));
       return false;
     }
 
@@ -61,8 +61,8 @@ const UserDetailsForm = ({
     <div className={userFormClassName}>
       <form id={formID} onSubmit={onSubmitHandler}>
         <div className="user-form-field">
-          <label className="user-form-label" for="name">
-            Name
+          <label className="user-form-label" htmlFor="name">
+            {t("userForm.name")}
           </label>
           <input
             className="user-form-input"
@@ -79,8 +79,8 @@ const UserDetailsForm = ({
           {nameInputErrorMessage}
         </div>
         <div className="user-form-field">
-          <label className="user-form-label" for="email">
-            Work Email
+          <label className="user-form-label" htmlFor="email">
+            {t("userForm.workEmail")}
           </label>
           <input
             className="user-form-input"
