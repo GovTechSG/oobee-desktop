@@ -61,7 +61,7 @@ jobs:
       run: |
         mkdir -p "$HOME/Library/Application Support/Oobee" "$HOME/Documents/Oobee"
         cat > "$HOME/Library/Application Support/Oobee/userData.txt" <<EOF
-        {"name":"CI","email":"ci@example.com","event":false,"browser":"chrome","autoUpdate":false,"exportDir":"$HOME/Documents/Oobee","userId":"00000000-0000-4000-8000-000000000000","firstLaunchOnUpdate":false}
+        {"name":"CI","email":"ci@example.com","event":false,"browser":"chromium","autoUpdate":false,"exportDir":"$HOME/Documents/Oobee","userId":"00000000-0000-4000-8000-000000000000","firstLaunchOnUpdate":false}
         EOF
 
     # CI=false: react-scripts treats lint warnings as errors when CI is set, and the
@@ -81,4 +81,5 @@ jobs:
         path: |
           playwright-report/
           test-results/
+          ~/Library/Application Support/Oobee/*.txt
         retention-days: 30
