@@ -54,8 +54,12 @@ jobs:
         {"name":"CI","email":"ci@example.com","event":false,"browser":"chrome","autoUpdate":false,"exportDir":"$HOME/Documents/Oobee","userId":"00000000-0000-4000-8000-000000000000","firstLaunchOnUpdate":false}
         EOF
 
+    # CI=false: react-scripts treats lint warnings as errors when CI is set, and the
+    # app has existing warnings (unrelated to this test).
     - name: Build application
       run: npm run build
+      env:
+        CI: false
 
     - name: Run Playwright tests
       run: npx playwright test --workers 1 --trace on
