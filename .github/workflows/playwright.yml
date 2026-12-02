@@ -31,6 +31,16 @@ jobs:
     - name: Install dependencies
       run: npm ci
 
+    # Electron 43 downloads its binary the first time it is used, which would happen
+    # inside the first test. Download it here instead (cached between runs) so it is
+    # timed on its own and cannot slow down or fail a test.
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/Library/Caches/electron
+        key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+    - name: Download Electron binary
+      run: node node_modules/electron/install.js
+
     # The app needs the Oobee engine ("backend") at
     # ~/Library/Application Support/Oobee/Oobee Backend. Install the same release
     # the app is built with (repo variable BE_TAG), the way the app itself does.

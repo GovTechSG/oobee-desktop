@@ -2,6 +2,7 @@ import { _electron as electron } from 'playwright';
 import { expect } from '@playwright/test';
 import common from "./common.js";
 import fs from 'fs';
+import { execSync } from 'child_process';
 import os from 'os';
 import path from 'path';
 
@@ -167,6 +168,12 @@ const testHappyFlow = async (scanType, deviceType, options = {}) => {
             new Promise((resolve) => setTimeout(resolve, 15000)),
         ]);
         try { appProcess.kill('SIGKILL'); } catch (error) { /* already exited */ }
+        if (process.env.CI) {
+            // The app starts the engine (node + browser) as child processes. If they outlive the
+            // test, the Playwright worker cannot exit and waits 5 minutes. Only done on CI so it
+            // never touches scans running on a developer's machine.
+            try { execSync("pkill -f 'Oobee Backend' || true"); } catch (error) { /* nothing to kill */ }
+        }
     }
 }
 
