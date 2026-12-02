@@ -1,7 +1,8 @@
 name: Playwright Tests
 
 # Smoke test: the Oobee Desktop app starts, scans a local test site and
-# finishes. Runs on GitHub-hosted macOS, so no self-hosted machine is needed.
+# finishes. Runs on GitHub-hosted macOS and Windows (in parallel), so no
+# self-hosted machine is needed.
 on:
   pull_request:
   workflow_dispatch:
@@ -17,8 +18,14 @@ concurrency:
 
 jobs:
   test:
+    name: test (${{ matrix.os }})
     timeout-minutes: 45
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # One OS failing must not cancel the other, so we see both results.
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
     env:
       BE_TAG: ${{ vars.BE_TAG }}
     steps:
@@ -36,15 +43,16 @@ jobs:
     # timed on its own and cannot slow down or fail a test.
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
-        path: ~/Library/Caches/electron
+        path: ${{ runner.os == 'Windows' && '~\AppData\Local\electron\Cache' || '~/Library/Caches/electron' }}
         key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
     - name: Download Electron binary
       run: node node_modules/electron/install.js
 
-    # The app needs the Oobee engine ("backend") at
-    # ~/Library/Application Support/Oobee/Oobee Backend. Install the same release
-    # the app is built with (repo variable BE_TAG), the way the app itself does.
-    - name: Install Oobee engine
+    # The app needs the Oobee engine ("backend"). Install the same release the app is
+    # built with (repo variable BE_TAG), the way the app itself does.
+    # macOS: ~/Library/Application Support/Oobee/Oobee Backend
+    - name: Install Oobee engine (macOS)
+      if: runner.os == 'macOS'
       run: |
         bash scripts/fetch-backend-mac.sh "$RUNNER_TEMP/oobee-portable-mac.zip"
         BACKEND_DIR="$HOME/Library/Application Support/Oobee/Oobee Backend"
@@ -56,13 +64,52 @@ jobs:
         "$SHELL_SCRIPT" echo "Initialise"
         test -f oobee/dist/cli.js
 
+    # Windows: the app looks for "Oobee Backend" in the folder above its working directory,
+    # so the engine goes next to the checkout folder. Same download and SHA-256 check as image.yml.
+    - name: Install Oobee engine (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        if ($env:BE_TAG -notmatch '^[A-Za-z0-9._-]+$' -or $env:BE_TAG.Length -gt 64) {
+          Write-Error "Rejected BE_TAG: must match ^[A-Za-z0-9._-]+$ and be <=64 chars"
+          exit 1
+        }
+        $url = "https://github.com/GovTechSG/oobee/releases/download/$env:BE_TAG/oobee-portable-windows.zip"
+        $zip = Join-Path $env:RUNNER_TEMP "oobee-portable-windows.zip"
+        $sidecar = "$zip.sha256"
+        Invoke-WebRequest -Uri $url -OutFile $zip
+        Invoke-WebRequest -Uri "$url.sha256" -OutFile $sidecar -ErrorAction Stop
+        $expected = (Get-Content $sidecar -Raw).Trim().Split()[0].ToLower()
+        if ($expected -notmatch '^[0-9a-f]{64}$') { Write-Error "Invalid SHA-256 digest"; exit 1 }
+        $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+        if ($actual -ne $expected) { Write-Error "SHA-256 mismatch: expected $expected, got $actual"; exit 1 }
+        $backend = Join-Path (Split-Path $env:GITHUB_WORKSPACE -Parent) "Oobee Backend"
+        New-Item -ItemType Directory -Path $backend -Force | Out-Null
+        Expand-Archive -Path $zip -DestinationPath $backend -Force
+        Get-ChildItem $backend
+        if (-not (Test-Path (Join-Path $backend "oobee\dist\cli.js"))) { Write-Error "oobee\dist\cli.js not found"; exit 1 }
+
     # Pre-fill the user details so the app skips the first-launch form.
-    - name: Prepare app settings
+    - name: Prepare app settings (macOS)
+      if: runner.os == 'macOS'
       run: |
         mkdir -p "$HOME/Library/Application Support/Oobee" "$HOME/Documents/Oobee"
         cat > "$HOME/Library/Application Support/Oobee/userData.txt" <<EOF
         {"name":"CI","email":"ci@example.com","event":false,"browser":"chromium","autoUpdate":false,"exportDir":"$HOME/Documents/Oobee","userId":"00000000-0000-4000-8000-000000000000","firstLaunchOnUpdate":false}
         EOF
+
+    - name: Prepare app settings (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $appData = Join-Path $env:APPDATA "Oobee"
+        $exportDir = Join-Path $env:USERPROFILE "Documents\Oobee"
+        New-Item -ItemType Directory -Path $appData, $exportDir -Force | Out-Null
+        @{
+          name = "CI"; email = "ci@example.com"; event = $false; browser = "chrome"
+          autoUpdate = $false; exportDir = $exportDir
+          userId = "00000000-0000-4000-8000-000000000000"; firstLaunchOnUpdate = $false
+        } | ConvertTo-Json | Set-Content -Path (Join-Path $appData "userData.txt") -Encoding utf8
 
     # CI=false: react-scripts treats lint warnings as errors when CI is set, and the
     # app has existing warnings (unrelated to this test).
@@ -83,9 +130,9 @@ jobs:
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       if: always()
       with:
-        name: playwright-report
+        name: playwright-report-${{ matrix.os }}
         path: |
           playwright-report/
           test-results/
-          ~/Library/Application Support/Oobee/*.txt
+          ${{ runner.os == 'Windows' && '~\AppData\Roaming\Oobee\*.txt' || '~/Library/Application Support/Oobee/*.txt' }}
         retention-days: 30

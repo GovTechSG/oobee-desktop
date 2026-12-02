@@ -172,7 +172,15 @@ const testHappyFlow = async (scanType, deviceType, options = {}) => {
             // The app starts the engine (node + browser) as child processes. If they outlive the
             // test, the Playwright worker cannot exit and waits 5 minutes. Only done on CI so it
             // never touches scans running on a developer's machine.
-            try { execSync("pkill -f 'Oobee Backend' || true"); } catch (error) { /* nothing to kill */ }
+            try {
+                if (os.platform() === 'win32') {
+                    // The search text is split so this command's own command line does not match it.
+                    const script = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like ('*Oobee Back' + 'end*') -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
+                    execSync(`powershell -NoProfile -Command "${script}"`);
+                } else {
+                    execSync("pkill -f 'Oobee Backend' || true");
+                }
+            } catch (error) { /* nothing to kill */ }
         }
     }
 }
