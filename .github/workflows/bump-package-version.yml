@@ -60,7 +60,8 @@ jobs:
           git checkout -b "$BRANCH"
           git add package.json package-lock.json
           git commit -m "chore: bump version ${{ steps.current.outputs.version }} → ${{ steps.bump.outputs.version }}"
-          git push origin "$BRANCH"
+          # A failed earlier run can leave this bot-owned branch behind; replace it.
+          git push --force-with-lease origin "$BRANCH"
           echo "BRANCH=$BRANCH" >> $GITHUB_ENV
 
       - name: Authenticate GitHub CLI
@@ -69,6 +70,10 @@ jobs:
 
       - name: Create pull request
         run: |
+          if [ -n "$(gh pr list --head "$BRANCH" --base "${{ github.ref_name }}" --state open --json number --jq '.[0].number')" ]; then
+            echo "An open pull request for $BRANCH already exists; the push above updated it."
+            exit 0
+          fi
           gh pr create \
             --title "chore: bump version to ${{ steps.bump.outputs.version }}" \
             --body "Automated version bump from ${{ steps.current.outputs.version }} to ${{ steps.bump.outputs.version }}." \
