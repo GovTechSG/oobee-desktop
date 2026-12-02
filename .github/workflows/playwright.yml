@@ -71,8 +71,14 @@ jobs:
       env:
         CI: false
 
+    # SB_DB_TIMEOUT_MS: on its first scan the engine tries to download Google's Safe Browsing
+    # database and waits up to 5 minutes for it. On a fresh runner it never arrives (the logs
+    # show "Waiting for hash-prefix DB... SB_DIR contents: (empty)"), which stalled the first
+    # test for minutes. Wait 30 seconds at most; the scan then continues without it.
     - name: Run Playwright tests
       run: npx playwright test --workers 1 --trace on
+      env:
+        SB_DB_TIMEOUT_MS: 30000
 
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       if: always()
