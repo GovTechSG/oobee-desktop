@@ -76,11 +76,12 @@ module.exports = defineConfig({
     // },
   ],
 
-  /* Run your local dev server before starting the tests */
-  // webServer: {
-  //   command: 'npm run start',
-  //   url: 'http://127.0.0.1:3000',
-  //   reuseExistingServer: !process.env.CI,
-  // },
+  /* Local test site (tests/fixtures/site) that the scan tests scan, so they need no internet. */
+  webServer: {
+    command: 'node tests/fixtures/server.js',
+    url: `http://127.0.0.1:${process.env.OOBEE_TEST_PORT || '4173'}/index.html`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 15000,
+  },
 });
 
