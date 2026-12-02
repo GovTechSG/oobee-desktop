@@ -127,6 +127,21 @@ jobs:
       env:
         SB_DB_TIMEOUT_MS: 30000
 
+    # Copy the engine logs into the checkout folder: upload-artifact needs every path to be
+    # under the workspace, and on Windows the logs are on another drive (C: vs D:).
+    - name: Collect engine logs (macOS)
+      if: always() && runner.os == 'macOS'
+      run: |
+        mkdir -p engine-logs
+        cp "$HOME"/Library/Application\ Support/Oobee/*.txt engine-logs/ || true
+
+    - name: Collect engine logs (Windows)
+      if: always() && runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Path engine-logs -Force | Out-Null
+        Copy-Item -Path (Join-Path $env:APPDATA "Oobee\*.txt") -Destination engine-logs -ErrorAction SilentlyContinue
+
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       if: always()
       with:
@@ -134,5 +149,5 @@ jobs:
         path: |
           playwright-report/
           test-results/
-          ${{ runner.os == 'Windows' && '~\AppData\Roaming\Oobee\*.txt' || '~/Library/Application Support/Oobee/*.txt' }}
+          engine-logs/
         retention-days: 30
