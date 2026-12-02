@@ -90,6 +90,7 @@ const testHappyFlow = async (scanType, deviceType, options = {}) => {
 
     // Launch Electron app.
     const electronApp = await electron.launch({ args: ['public/electron/main.js'] });
+    const appProcess = electronApp.process();
   
     try {
         // Get first window that app opens 
@@ -165,7 +166,7 @@ const testHappyFlow = async (scanType, deviceType, options = {}) => {
             electronApp.close().catch(() => {}),
             new Promise((resolve) => setTimeout(resolve, 15000)),
         ]);
-        electronApp.process().kill('SIGKILL');
+        try { appProcess.kill('SIGKILL'); } catch (error) { /* already exited */ }
     }
 }
 
