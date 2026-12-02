@@ -25,7 +25,20 @@ const {
   uploadFolderName,
 } = require('./constants')
 const { readUserDataFromFile, createExportDir, getProxySettings, getIncludeProxy } = require('./userDataManager')
+const { getEngineVersion } = require('./constants')
+const { getUiLanguage } = require('./localeManager')
+const { getScanLanguageArgs, applyScanLanguageEnv } = require('./scanLanguage')
 const scanHistory = {}
+
+// Engine version is only needed to decide whether `-n` is supported.
+// Unreadable version => flag omitted (OOBEE_LANG still applies).
+const safeGetEngineVersion = () => {
+  try {
+    return getEngineVersion()
+  } catch (error) {
+    return null
+  }
+}
 
 let currentChildProcess
 let killChildProcessSignal = false
@@ -293,6 +306,10 @@ const getScanOptions = (details) => {
     url,
     '-k',
     `${name}:${email}`,
+    ...getScanLanguageArgs({
+      language: getUiLanguage(),
+      engineVersion: safeGetEngineVersion(),
+    }),
     '-i',
     fileTypes,
   ]
@@ -608,7 +625,7 @@ const startScan = async (scanDetails, scanEvent) => {
       ['--use-system-ca', `--max-old-space-size=${getMaxOldSpaceSize()}`, `${enginePath}/dist/cli.js`, ...getScanOptions(scanDetails)],
       {
         cwd: resultsPath,
-        env: {
+        env: applyScanLanguageEnv({
           ...process.env,
           OOBEE_VERBOSE: '1',
           OOBEE_FAST_CRAWLER: '1',
@@ -620,7 +637,7 @@ const startScan = async (scanDetails, scanEvent) => {
           ...(chromeDataDirOverride && { OOBEE_CHROME_DATA_DIR: chromeDataDirOverride }),
           ...(getProxySettings() && { ALL_PROXY: getProxySettings() }),
           ...(getIncludeProxy() && { INCLUDE_PROXY: getIncludeProxy() }),
-        },
+        }, getUiLanguage()),
         stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
       }
     )

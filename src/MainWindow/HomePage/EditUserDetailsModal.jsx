@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { policyUrlElem } from "../../common/constants";
+import { PolicyLink } from "../../common/constants";
 import Modal from "../../common/components/Modal";
 import UserDetailsForm from "../../common/components/UserDetailsForm";
+import { useTranslation } from "../../i18n";
 
 const EditUserDetailsModal = ({
   id,
@@ -12,6 +13,7 @@ const EditUserDetailsModal = ({
   setShowEditDataModal,
   setUserData,
 }) => {
+  const { t } = useTranslation();
   const [editedName, setEditedName] = useState(initialName);
   const [editedEmail, setEditedEmail] = useState(initialEmail);
   const [nameInputErrorMessage, setNameInputErrorMessage] = useState(null);
@@ -38,13 +40,15 @@ const EditUserDetailsModal = ({
     setShowEditDataModal(show);
   };
 
+  const policy = (text) => <PolicyLink>{text}</PolicyLink>;
+
   if (showModal) {
     return (
       <Modal
         id={id}
         showModal={showModal}
         showHeader={true}
-        modalTitle={"Edit your profile"}
+        modalTitle={t("editProfile.title")}
         modalSizeClass="modal-dialog-centered"
         modalBody={
           <>
@@ -61,8 +65,7 @@ const EditUserDetailsModal = ({
               setEmailInputErrorMessage={setEmailInputErrorMessage}
             />
             <p>
-              We are collecting your name, email address and app usage data.
-              Your information fully complies with {policyUrlElem}.
+              {t("editProfile.consentDesc", { policy })}
             </p>
           </>
         }
@@ -73,7 +76,7 @@ const EditUserDetailsModal = ({
             className={`btn-primary modal-button`}
             disabled={isSubmitDisabled}
           >
-            Update
+            {t("common.update")}
           </button>
         }
         setShowModal={setShowModal}

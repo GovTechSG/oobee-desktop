@@ -1,5 +1,7 @@
 # Oobee
 
+**English** | [日本語](./README.ja.md)
+
 Oobee (formerly known as Purple A11y) is an accessibility site scanner - a customisable, automated web accessibility testing tool that allows software development teams to find and fix accessibility problems to improve persons with disabilities (PWDs) access to digital services. The official application can only be downloaded at [https://go.gov.sg/oobee](https://go.gov.sg/oobee). We recommend that you download the software only from the official link, as other sources and/or third party links may pose risks and/or compromise your system.
 
 For software engineers who wish to run Oobee as a command line, please refer to [Oobee (CLI)](https://github.com/GovTechSG/oobee) instead.
@@ -307,3 +309,11 @@ For Oobee's backed repository and to run Oobee as a command line, please refer t
 Oobee uses third-party open-source tools that may be downloaded over the Internet during the installation process of Oobee. Users should be aware of the libraries used by examining `package.json`.
 
 Oobee may send information to the website or URL where the user chooses to initiate a Oobee scan. Limited user information such as e-mail address, name, and basic analytics is collected for the purpose of knowing our usage patterns better.
+
+## Language
+
+Oobee Desktop is available in English and Japanese. The interface is shown in Japanese when your first preferred system language or your regional format is Japanese (macOS: **Language & Region**; Windows: **Settings → Time & language → Language & region**, either **Preferred languages** with 日本語 at the top or **Regional format** set to 日本語 (日本)). Otherwise it is shown in English. Restart Oobee after changing these settings.
+
+Any other system language is shown in English. Scan reports (HTML, summary PDF, CSV) are generated in the same language as the interface; this needs an Oobee engine that supports report languages (0.11.28 or later).
+
+To run the development app in a specific language without changing OS settings, set `OOBEE_DESKTOP_LANGUAGE` (for example `OOBEE_DESKTOP_LANGUAGE=ja npm run start`; on Windows PowerShell, `$env:OOBEE_DESKTOP_LANGUAGE="ja"; npm run start`).

@@ -11,6 +11,7 @@ const {
   powerMonitor,
 } = require('electron')
 const Sentry = require('@sentry/electron/main')
+const localeManager = require('./localeManager')
 const os = require('os')
 const axios = require('axios')
 const https = require('https')
@@ -263,6 +264,10 @@ app.on('ready', async () => {
 
   // create settings file if it does not exist
   await userDataManager.init()
+
+  // Registered before the launch window loads because the renderer resolves
+  // its language first.
+  ipcMain.handle('getLocaleInfo', () => localeManager.getLocaleInfo())
 
   const launchWindowReady = new Promise((resolve) => {
     ipcMain.once('guiReady', () => {
