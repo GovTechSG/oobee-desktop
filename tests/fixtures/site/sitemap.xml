@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>{{ORIGIN}}/index.html</loc></url>
-  <url><loc>{{ORIGIN}}/good.html</loc></url>
-  <url><loc>{{ORIGIN}}/bad.html</loc></url>
-</urlset>

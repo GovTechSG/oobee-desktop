@@ -1,7 +1,7 @@
 // Tiny static server for the Desktop smoke tests, so they do not need the internet.
 // Serves tests/fixtures/site on http://localhost:<port>. Started by Playwright
 // (see `webServer` in playwright.config.js) or by hand: node tests/fixtures/server.js
-// sitemap.xml has {{ORIGIN}} replaced with the address the request used.
+
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
