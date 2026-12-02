@@ -199,7 +199,8 @@ const validateAdvancedPageOptionsLocator = async (mainWindow) => {
   
 const validateScanPageElements = async (mainWindow) => {
     // The scanning page no longer has a fixed heading, so check the page itself.
-    await expect(mainWindow.locator('#scanning-page')).toBeVisible();
+    // On a clean CI runner the first scan takes a while to start (form stays disabled), so wait longer.
+    await expect(mainWindow.locator('#scanning-page')).toBeVisible({timeout: 120000});
 }
   
 const validateResultPageElements = async (mainWindow) => {
