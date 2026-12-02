@@ -91,75 +91,82 @@ const testHappyFlow = async (scanType, deviceType, options = {}) => {
     // Launch Electron app.
     const electronApp = await electron.launch({ args: ['public/electron/main.js'] });
   
-    // Get first window that app opens 
-    const launchWindow = await electronApp.firstWindow();
+    try {
+        // Get first window that app opens 
+        const launchWindow = await electronApp.firstWindow();
 
-    await Promise.resolve(
-        launchWindow.locator('#loading-spinner').waitFor()
-    ).catch(() => {});
-
-    const isCheckForUpdate = await Promise.any([
-        launchWindow.getByRole('heading', {name: 'Checking for Updates'}).waitFor().then(() => {return true}),
-        launchWindow.getByRole('heading', {name: 'Setting up'}).waitFor().then(() => {return false}),
-        launchWindow.getByRole('heading', {name: 'Updating app'}).waitFor().then(() => {return false}),
-    ]).catch(() => {});
-    
-    if (isCheckForUpdate) {
         await Promise.resolve(
-            launchWindow.getByRole('heading', {name: 'New update available'}).waitFor().then(async () => {
-                    await validatePromptUpdateElements(launchWindow);
-                    // Postpone: tests must never update the installed app or engine.
-                    await launchWindow.getByRole('button', {name: 'Later'}).click();
-                }
-            )
-    ).catch(() => {});
-   }
-  
-    const mainWindow = await electronApp.waitForEvent('window', {timeout: 300000}); 
-  
-    // Home Page
-    await common.validateHomePageElements(mainWindow); 
-    
-    // Init Scan Form
-    await mainWindow.locator('#url-input').click();
-    const url = options.page
-        ? `${siteUrl}/${options.page}`
-        : (scanType == "Website crawler") ? websiteUrl : sitemapUrl;
-    await mainWindow.locator('#url-input').fill(url);
-    await mainWindow.getByRole('button', { name: 'capped at 100 pages' }).click();
-    await common.validatePageLimitElements(mainWindow);
-    await mainWindow.getByLabel('pages').click();
-    await mainWindow.getByLabel('pages').fill(`${cappedPages}`); 
-    await mainWindow.getByRole('button', { name: `capped at ${cappedPages} page` }).click();
-    
-    // Advanced Scan Options
-    await mainWindow.getByRole('button', { name: 'Advanced scan options' }).click();
-    await common.validateAdvancedPageOptionsLocator(mainWindow);
-    await (mainWindow.locator('#scan-type-dropdown')).selectOption(scanType);
-    await (mainWindow.locator('#viewport-type-dropdown')).selectOption(deviceType);
-  
-    // Start Scan
-    await mainWindow.getByRole('button', { name: 'Scan', exact: true }).click();
-  
-    // Scan Page
-    await common.validateScanPageElements(mainWindow);
+            launchWindow.locator('#loading-spinner').waitFor()
+        ).catch(() => {});
 
-    // Result Page 
-   await expect(mainWindow.getByRole('heading', {name: 'Scan Completed'})).toBeVisible({timeout: 180000});
-   await common.validateResultPageElements(mainWindow);
+        const isCheckForUpdate = await Promise.any([
+            launchWindow.getByRole('heading', {name: 'Checking for Updates'}).waitFor().then(() => {return true}),
+            launchWindow.getByRole('heading', {name: 'Setting up'}).waitFor().then(() => {return false}),
+            launchWindow.getByRole('heading', {name: 'Updating app'}).waitFor().then(() => {return false}),
+        ]).catch(() => {});
+    
+        if (isCheckForUpdate) {
+            await Promise.resolve(
+                launchWindow.getByRole('heading', {name: 'New update available'}).waitFor().then(async () => {
+                        await validatePromptUpdateElements(launchWindow);
+                        // Postpone: tests must never update the installed app or engine.
+                        await launchWindow.getByRole('button', {name: 'Later'}).click();
+                    }
+                )
+        ).catch(() => {});
+       }
+  
+        const mainWindow = await electronApp.waitForEvent('window', {timeout: 300000}); 
+  
+        // Home Page
+        await common.validateHomePageElements(mainWindow); 
+    
+        // Init Scan Form
+        await mainWindow.locator('#url-input').click();
+        const url = options.page
+            ? `${siteUrl}/${options.page}`
+            : (scanType == "Website crawler") ? websiteUrl : sitemapUrl;
+        await mainWindow.locator('#url-input').fill(url);
+        await mainWindow.getByRole('button', { name: 'capped at 100 pages' }).click();
+        await common.validatePageLimitElements(mainWindow);
+        await mainWindow.getByLabel('pages').click();
+        await mainWindow.getByLabel('pages').fill(`${cappedPages}`); 
+        await mainWindow.getByRole('button', { name: `capped at ${cappedPages} page` }).click();
+    
+        // Advanced Scan Options
+        await mainWindow.getByRole('button', { name: 'Advanced scan options' }).click();
+        await common.validateAdvancedPageOptionsLocator(mainWindow);
+        await (mainWindow.locator('#scan-type-dropdown')).selectOption(scanType);
+        await (mainWindow.locator('#viewport-type-dropdown')).selectOption(deviceType);
+  
+        // Start Scan
+        await mainWindow.getByRole('button', { name: 'Scan', exact: true }).click();
+  
+        // Scan Page
+        await common.validateScanPageElements(mainWindow);
 
-    // Issue counts (only when the test knows what the page should contain)
-    if (options.expectIssues !== undefined) {
-        const counts = await getIssueCounts(startedAtMs);
-        if (options.expectIssues) {
-            expect(counts.mustFix, `Expected Must Fix issues on ${url}, got ${JSON.stringify(counts)}`).toBeGreaterThan(0);
-        } else {
-            expect(counts.mustFix, `Expected no Must Fix issues on ${url}, got ${JSON.stringify(counts)}`).toBe(0);
+        // Result Page 
+       await expect(mainWindow.getByRole('heading', {name: 'Scan Completed'})).toBeVisible({timeout: 180000});
+       await common.validateResultPageElements(mainWindow);
+
+        // Issue counts (only when the test knows what the page should contain)
+        if (options.expectIssues !== undefined) {
+            const counts = await getIssueCounts(startedAtMs);
+            if (options.expectIssues) {
+                expect(counts.mustFix, `Expected Must Fix issues on ${url}, got ${JSON.stringify(counts)}`).toBeGreaterThan(0);
+            } else {
+                expect(counts.mustFix, `Expected no Must Fix issues on ${url}, got ${JSON.stringify(counts)}`).toBe(0);
+            }
         }
+    } finally {
+        // Always close the app, even when a step fails. A left-over app makes Playwright
+        // wait 5 minutes for the worker to exit.
+        await Promise.race([
+            electronApp.close().catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, 15000)),
+        ]);
+        electronApp.process().kill('SIGKILL');
     }
-
-    // Exit App
-    await electronApp.close();
 }
 
 const validatePromptUpdateElements = async (launchWindow) => {
