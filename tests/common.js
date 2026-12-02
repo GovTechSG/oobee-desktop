@@ -11,9 +11,8 @@ const sitePort = process.env.OOBEE_TEST_PORT || '4173';
 const siteUrl = `http://127.0.0.1:${sitePort}`;
 const websiteUrl = `${siteUrl}/index.html`;
 // The engine refuses to read a sitemap from a local/loopback address (SSRF protection), so the
-// sitemap tests cannot use the local site. They scan one page of a real sitemap instead.
-// Override with OOBEE_TEST_SITEMAP_URL if that site changes.
-const sitemapUrl = process.env.OOBEE_TEST_SITEMAP_URL || 'https://www.tech.gov.sg/sitemap.xml';
+// sitemap tests cannot use the local site, so they only run when OOBEE_TEST_SITEMAP_URL is set.
+const sitemapUrl = process.env.OOBEE_TEST_SITEMAP_URL;
 const cappedPages = '1';
 
 // Same locations the app uses (public/electron/constants.js). The test needs the
