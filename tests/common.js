@@ -95,7 +95,7 @@ const launchApp = async ({ language = 'en' } = {}) => {
 
     const electronApp = await electron.launch({
         args: ['public/electron/main.js'],
-        // OOBEE_SMOKE_TEST: the app and the engine it starts send no Sentry telemetry (constants.isSmokeTest).
+        // OOBEE_SMOKE_TEST: the app and the engine it starts send no Sentry telemetry (constants.isCITest).
         env: { ...process.env, OOBEE_DESKTOP_LANGUAGE: language, OOBEE_SMOKE_TEST: '1' },
     });
     const appProcess = electronApp.process();
