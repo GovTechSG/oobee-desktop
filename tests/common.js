@@ -95,8 +95,8 @@ const launchApp = async ({ language = 'en' } = {}) => {
 
     const electronApp = await electron.launch({
         args: ['public/electron/main.js'],
-        // OOBEE_DISABLE_TELEMETRY: test runs must not send Sentry events (app and engine).
-        env: { ...process.env, OOBEE_DESKTOP_LANGUAGE: language, OOBEE_DISABLE_TELEMETRY: '1' },
+        // OOBEE_SMOKE_TEST: the app and the engine it starts send no Sentry telemetry (constants.isSmokeTest).
+        env: { ...process.env, OOBEE_DESKTOP_LANGUAGE: language, OOBEE_SMOKE_TEST: '1' },
     });
     const appProcess = electronApp.process();
 

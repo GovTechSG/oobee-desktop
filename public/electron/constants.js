@@ -256,6 +256,17 @@ const uploadFolderName = "Upload Files";
 
 const hashPath = path.join(appPath, 'backendHash.txt');
 
+// True only when the Playwright smoke tests (tests/common.js) launch the unpackaged app.
+// Packaged builds ignore OOBEE_SMOKE_TEST, so a shipped app cannot use it to turn off telemetry.
+const isSmokeTest = () => {
+  if (process.env.OOBEE_SMOKE_TEST !== '1') return false;
+  try {
+    return !require('electron').app.isPackaged;
+  } catch {
+    return false;
+  }
+};
+
 module.exports = {
   appPath,
   releaseUrl,
@@ -284,6 +295,7 @@ module.exports = {
   allReleasesUrl,
   macOSPrepackageBackend,
   hashPath,
+  isSmokeTest,
   getDefaultChromeDataDir,
   isChromeAppInstalledOnMac,
   getDefaultEdgeDataDir
