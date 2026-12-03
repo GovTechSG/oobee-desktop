@@ -50,16 +50,21 @@ function captureCmd(bin, args) {
 
 const app = electronApp
 
-// Initialize Sentry
-Sentry.init({
-  dsn: "https://a70a82e8152c23392841b1118c4ede73@o4509047624761344.ingest.us.sentry.io/4509286545948673",
-  // Enable performance monitoring
-  tracesSampleRate: 1.0,
-  // Enable session tracking
-  autoSessionTracking: true,
-  // Set environment
-  environment: process.env.NODE_ENV || 'production'
-});
+// Same opt-out as the engine (isTelemetryDisabled in oobee utils). Without init, Sentry calls are no-ops.
+// The engine inherits this env var, so it skips its telemetry too.
+const telemetryDisabled = /^(1|true|yes)$/i.test(process.env.OOBEE_DISABLE_TELEMETRY ?? '')
+
+if (!telemetryDisabled) {
+  Sentry.init({
+    dsn: "https://a70a82e8152c23392841b1118c4ede73@o4509047624761344.ingest.us.sentry.io/4509286545948673",
+    // Enable performance monitoring
+    tracesSampleRate: 1.0,
+    // Enable session tracking
+    autoSessionTracking: true,
+    // Set environment
+    environment: process.env.NODE_ENV || 'production'
+  });
+}
 
 let launchWindow
 let mainWindow
