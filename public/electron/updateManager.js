@@ -99,7 +99,7 @@ const {
   hashPath,
 } = require("./constants");
 const { silentLogger, consoleLogger } = require("./logs");
-const { execSync } = require("child_process");
+const { execSync, spawnSync } = require("child_process");
 const {
   writeUserDetailsToFile,
   readUserDataFromFile,
@@ -274,6 +274,25 @@ const execCommandElevated = async (command, prompt = "Updater wants to install n
     });
     currentChildProcess = proc;
   });
+};
+
+// The SHA-256 sidecar comes from the same release as the zip, so it only proves
+// the download wasn't corrupted. Authenticity comes from requiring the update to
+// be Developer ID signed (Apple-anchored) by the same team as the running app.
+const developerIdRequirement = (teamId) =>
+  `anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "${teamId}"`;
+
+const SIGNATURE_CHECK_FAILED = 42;
+
+const getRunningAppTeamId = () => {
+  // codesign -d writes its report to stderr.
+  const details = spawnSync("codesign", ["-dv", "--verbose=4", macOSExecutablePath], { encoding: "utf8" });
+  const match = /^TeamIdentifier=([A-Z0-9]{10})$/m.exec(`${details.stdout || ""}${details.stderr || ""}`);
+  if (!match) return null;
+  const verify = spawnSync("codesign", ["--verify", "-R", `=${developerIdRequirement(match[1])}`, macOSExecutablePath], {
+    stdio: "ignore",
+  });
+  return verify.status === 0 ? match[1] : null;
 };
 
 // get hash value of prepackage zip
@@ -460,6 +479,11 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   //     making a successful install look like a failure.
   const tempAppName = `.Oobee.tmp.${Date.now()}.app`;
 
+  const teamId = getRunningAppTeamId();
+  if (!teamId) {
+    throw new Error("Frontend signature check failed: the running app is not Developer ID signed, so the update cannot be authenticated");
+  }
+
   await execCommand(downloadCommand);
 
   // Verify the downloaded zip against the SHA-256 sidecar published alongside
@@ -479,8 +503,10 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   // localZipPath is user-writable and can be swapped after the check above
   // (e.g. while the admin prompt is open). Copy it into a fresh mktemp dir —
   // root-owned on the elevated path — and re-verify that copy before moving
-  // the existing app or extracting anything.
-  const installCommand = `( tmp=$(mktemp -d) || exit 1; trap 'rm -rf "$tmp"' EXIT; cp '${localZipPath}' "$tmp/update.zip" && [ "$(shasum -a 256 "$tmp/update.zip" | cut -d' ' -f1)" = '${verifiedSha256}' ] && { [ ! -e '${macOSExecutablePath}' ] || mv '${macOSExecutablePath}' '${parentDir}/${tempAppName}'; } && ditto -xk "$tmp/update.zip" '${parentDir}' && rm -f '${localZipPath}' && rm -rf '${parentDir}/${tempAppName}' && (xattr -rd com.apple.quarantine '${newAppPath}' 2>/dev/null || true) )`;
+  // the existing app or extracting anything. The bundle is extracted and its
+  // signature checked in that same dir, so what gets installed is what was checked.
+  const requirement = `=${developerIdRequirement(teamId)}`;
+  const installCommand = `( tmp=$(mktemp -d) || exit 1; trap 'rm -rf "$tmp"' EXIT; cp '${localZipPath}' "$tmp/update.zip" && [ "$(shasum -a 256 "$tmp/update.zip" | cut -d' ' -f1)" = '${verifiedSha256}' ] && mkdir "$tmp/x" && ditto -xk "$tmp/update.zip" "$tmp/x" && [ -d "$tmp/x/${newAppName}" ] && { codesign --verify --deep --strict -R '${requirement}' "$tmp/x/${newAppName}" || exit ${SIGNATURE_CHECK_FAILED}; } && { [ ! -e '${macOSExecutablePath}' ] || mv '${macOSExecutablePath}' '${parentDir}/${tempAppName}'; } && rm -rf '${newAppPath}' && ditto "$tmp/x/${newAppName}" '${newAppPath}' && rm -f '${localZipPath}' && rm -rf '${parentDir}/${tempAppName}' && (xattr -rd com.apple.quarantine '${newAppPath}' 2>/dev/null || true) )`;
 
   // Try unprivileged first. If it fails for any reason (POSIX denial, MDM/Admin
   // By Request policy, SIP, etc.), fall back to the elevated path which triggers
@@ -493,6 +519,11 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
     installed = true;
     consoleLogger.info("Install completed without elevation");
   } catch (err) {
+    // Elevating can't make a bad signature pass, so don't prompt for admin credentials.
+    if (err.code === SIGNATURE_CHECK_FAILED) {
+      try { fs.unlinkSync(localZipPath); } catch (_) {}
+      throw new Error("Frontend signature check failed: the update is not signed by the same Developer ID team as this app");
+    }
     consoleLogger.warn(`Unprivileged install failed: ${err.message}. Falling back to elevated install.`);
   }
 
