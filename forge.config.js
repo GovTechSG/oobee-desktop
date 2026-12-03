@@ -2,6 +2,8 @@ const os = require("os");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { FusesPlugin } = require("@electron-forge/plugin-fuses");
+const { FuseV1Options, FuseVersion } = require("@electron/fuses");
 
 // Written (and verified) by scripts/fetch-backend-mac.sh.
 const macBackendZip = path.join(__dirname, ".backend", "oobee-portable-mac.zip");
@@ -73,6 +75,17 @@ module.exports = {
   rebuildConfig: {
     onlyModules: [],
   },
+  // Flipped before signing. The app never re-runs its own binary as Node (the
+  // engine is spawned with the bundled node), so these can stay off. The ASAR
+  // fuses are left alone because the app is not packaged as an asar.
+  plugins: [
+    new FusesPlugin({
+      version: FuseVersion.V1,
+      [FuseV1Options.RunAsNode]: false,
+      [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+      [FuseV1Options.EnableNodeCliInspectArguments]: false,
+    }),
+  ],
   makers: [
     {
       name: '@electron-forge/maker-zip',
