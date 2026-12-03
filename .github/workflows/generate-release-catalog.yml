@@ -4,11 +4,15 @@ on:
   workflow_run:
     workflows: ["Build MacOS and Windows image"]
     types:
-      - completed  # Runs only when the other workflow finishes
+      - completed  # Fires for every conclusion; the job below filters to success
 
 jobs:
   generate_latest_release_json:
+    # A failed/cancelled build may leave the release without assets; don't advertise it to clients.
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
     - name: Checkout code

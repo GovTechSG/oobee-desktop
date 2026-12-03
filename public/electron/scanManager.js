@@ -213,6 +213,19 @@ const stopChild = (proc) => {
   return done
 }
 
+// The engine prints its results line before it has exited; keep it tracked
+// until it does, and stop it if it lingers.
+const trackUntilExit = (proc) => {
+  const hasExited = () => proc.exitCode !== null || proc.signalCode !== null
+  if (hasExited()) return
+  const done = waitForExit(proc, 60000)
+    .then(() => { if (!hasExited()) return gracefullyStopChild(proc) })
+    .finally(() => {
+      if (stoppingChild?.proc === proc) stoppingChild = null
+    })
+  stoppingChild = { proc, done }
+}
+
 /**
  * Windows-only: Remove residual browser profile directories that oobee
  * couldn't clean up (because SIGINT killed it without running handlers).
@@ -418,9 +431,9 @@ const startScan = async (scanDetails, scanEvent) => {
 }
 
 const runScan = async (scanDetails, scanEvent) => {
-  // A previously cancelled engine may still be shutting down.
+  // A previous engine (cancelled or just finished) may still be shutting down.
   while (stoppingChild) {
-    console.log('[scanManager] waiting for cancelled scan process to exit')
+    console.log('[scanManager] waiting for previous scan process to exit')
     await stoppingChild.done
   }
 
@@ -619,6 +632,7 @@ const runScan = async (scanDetails, scanEvent) => {
           const scanId = randomUUID()
           scanHistory[scanId] = finalResultsFolderName
           releaseCurrentChild()
+          trackUntilExit(scan)
           await cleanUpIntermediateFolders(finalResultsFolderName)
           resolveOnce({ success: true, scanId })
           scanEvent.emit('scanningCompleted')
