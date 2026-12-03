@@ -143,6 +143,7 @@ const WhatsNewModal = ({
     for (let i = 0; i < headingsLen; i++) {
       const heading = headings[i];
       const ul = uls[i];
+      if (!heading || !ul) continue;
 
       const headingElem = createElement("h4", {}, heading.innerHTML);
       const liElems = [];
@@ -169,7 +170,10 @@ const WhatsNewModal = ({
               )
             );
           } else {
-            liChildElems.push(createElement(tag.toLowerCase(), {}, child.innerText));
+            // Route everything else through the allowlisted walker: comments,
+            // CDATA and unknown tags yield null instead of reaching createElement.
+            const elem = htmlNodeToReact(child, liChildElems.length);
+            if (elem !== null) liChildElems.push(elem);
           }
         }
         const liElem = createElement("li", {}, ...liChildElems);
