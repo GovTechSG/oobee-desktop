@@ -34,12 +34,16 @@ const ALLOWED_ATTRS_BY_TAG = {
 };
 const SAFE_URL_SCHEMES = /^(https?:|mailto:)/i;
 
+// No relative paths: the page origin is file://, so "//host/x" would resolve to
+// a UNC/SMB path on Windows and "/C:/..." to a local file.
 const isSafeHref = (v) => {
   if (typeof v !== "string") return false;
   const s = v.trim();
-  if (s.startsWith("/") || s.startsWith("#")) return true;
+  if (s.startsWith("#")) return true;
   return SAFE_URL_SCHEMES.test(s);
 };
+
+const isSafeImgSrc = (v) => typeof v === "string" && /^https:/i.test(v.trim());
 
 // Walk an HTML DOM node and produce a React element tree. Every <a href>
 // gets the external-link icon appended as an extra child so hyperlinks in
@@ -56,7 +60,8 @@ const htmlNodeToReact = (node, key) => {
     const rawName = attr.name.toLowerCase();
     if (rawName.startsWith("on")) continue;
     if (!allowedAttrs.has(rawName)) continue;
-    if ((rawName === "href" || rawName === "src") && !isSafeHref(attr.value)) continue;
+    if (rawName === "href" && !isSafeHref(attr.value)) continue;
+    if (rawName === "src" && !isSafeImgSrc(attr.value)) continue;
     const name = HTML_TO_REACT_ATTR[rawName] || rawName;
     props[name] = attr.value;
   }

@@ -64,7 +64,8 @@ jobs:
         "$SHELL_SCRIPT" echo "Initialise"
         test -f oobee/dist/cli.js
 
-    # Windows: the app looks for "Oobee Backend" in the folder above its working directory,
+    # Windows: when run unpackaged (as here), the app looks for "Oobee Backend" in the folder
+    # above its working directory (installed builds use the folder above Oobee.exe instead),
     # so the engine goes next to the checkout folder. Same download and SHA-256 check as image.yml.
     - name: Install Oobee engine (Windows)
       if: runner.os == 'Windows'
