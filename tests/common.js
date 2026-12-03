@@ -83,18 +83,48 @@ const getIssueCounts = async (startedAtMs) => {
     return counts;
 };
 
-// options.page: scan one page of the local site (for example 'bad.html') instead of index.html / sitemap.xml.
-// options.expectIssues: true = the scan must report Must Fix issues, false = it must report none.
-const testHappyFlow = async (scanType, deviceType, options = {}) => {
-    assertEngineInstalled();
-    const startedAtMs = Date.now();
+const loadMessages = (language) =>
+    JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'i18n', 'locales', `${language}.json`), 'utf8'));
 
-    // Launch Electron app.
-    const electronApp = await electron.launch({ args: ['public/electron/main.js'] });
+// Starts the app in `language` and returns its main window. The language is forced with
+// OOBEE_DESKTOP_LANGUAGE (public/electron/localeManager.js) so results do not depend on the OS language.
+// `t` is that language's messages (src/i18n/locales/<language>.json), for locating translated text.
+const launchApp = async ({ language = 'en' } = {}) => {
+    assertEngineInstalled();
+    const t = loadMessages(language);
+
+    const electronApp = await electron.launch({
+        args: ['public/electron/main.js'],
+        env: { ...process.env, OOBEE_DESKTOP_LANGUAGE: language },
+    });
     const appProcess = electronApp.process();
-  
+
+    // Always close the app, even when a step fails. A left-over app makes Playwright
+    // wait 5 minutes for the worker to exit.
+    const close = async () => {
+        await Promise.race([
+            electronApp.close().catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, 15000)),
+        ]);
+        try { appProcess.kill('SIGKILL'); } catch (error) { /* already exited */ }
+        if (process.env.CI) {
+            // The app starts the engine (node + browser) as child processes. If they outlive the
+            // test, the Playwright worker cannot exit and waits 5 minutes. Only done on CI so it
+            // never touches scans running on a developer's machine.
+            try {
+                if (os.platform() === 'win32') {
+                    // The search text is split so this command's own command line does not match it.
+                    const script = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like ('*Oobee Back' + 'end*') -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
+                    execSync(`powershell -NoProfile -Command "${script}"`);
+                } else {
+                    execSync("pkill -f 'Oobee Backend' || true");
+                }
+            } catch (error) { /* nothing to kill */ }
+        }
+    };
+
     try {
-        // Get first window that app opens 
+        // Get first window that app opens
         const launchWindow = await electronApp.firstWindow();
 
         await Promise.resolve(
@@ -102,24 +132,37 @@ const testHappyFlow = async (scanType, deviceType, options = {}) => {
         ).catch(() => {});
 
         const isCheckForUpdate = await Promise.any([
-            launchWindow.getByRole('heading', {name: 'Checking for Updates'}).waitFor().then(() => {return true}),
-            launchWindow.getByRole('heading', {name: 'Setting up'}).waitFor().then(() => {return false}),
-            launchWindow.getByRole('heading', {name: 'Updating app'}).waitFor().then(() => {return false}),
+            launchWindow.getByRole('heading', {name: t['launch.checkingUpdates']}).waitFor().then(() => {return true}),
+            launchWindow.getByRole('heading', {name: t['launch.settingUp']}).waitFor().then(() => {return false}),
+            launchWindow.getByRole('heading', {name: t['launch.updatingApplication']}).waitFor().then(() => {return false}),
         ]).catch(() => {});
-    
+
         if (isCheckForUpdate) {
             await Promise.resolve(
-                launchWindow.getByRole('heading', {name: 'New update available'}).waitFor().then(async () => {
-                        await validatePromptUpdateElements(launchWindow);
+                launchWindow.getByRole('heading', {name: t['launch.newUpdateAvailable']}).waitFor().then(async () => {
+                        await validatePromptUpdateElements(launchWindow, t);
                         // Postpone: tests must never update the installed app or engine.
-                        await launchWindow.getByRole('button', {name: 'Later'}).click();
+                        await launchWindow.getByRole('button', {name: t['common.later']}).click();
                     }
                 )
         ).catch(() => {});
        }
-  
-        const mainWindow = await electronApp.waitForEvent('window', {timeout: 300000}); 
-  
+
+        const mainWindow = await electronApp.waitForEvent('window', {timeout: 300000});
+        return { electronApp, mainWindow, t, close };
+    } catch (error) {
+        await close();
+        throw error;
+    }
+}
+
+// options.page: scan one page of the local site (for example 'bad.html') instead of index.html / sitemap.xml.
+// options.expectIssues: true = the scan must report Must Fix issues, false = it must report none.
+const testHappyFlow = async (scanType, deviceType, options = {}) => {
+    const startedAtMs = Date.now();
+    const { mainWindow, close } = await launchApp();
+
+    try {
         // Home Page
         await common.validateHomePageElements(mainWindow); 
     
@@ -161,34 +204,14 @@ const testHappyFlow = async (scanType, deviceType, options = {}) => {
             }
         }
     } finally {
-        // Always close the app, even when a step fails. A left-over app makes Playwright
-        // wait 5 minutes for the worker to exit.
-        await Promise.race([
-            electronApp.close().catch(() => {}),
-            new Promise((resolve) => setTimeout(resolve, 15000)),
-        ]);
-        try { appProcess.kill('SIGKILL'); } catch (error) { /* already exited */ }
-        if (process.env.CI) {
-            // The app starts the engine (node + browser) as child processes. If they outlive the
-            // test, the Playwright worker cannot exit and waits 5 minutes. Only done on CI so it
-            // never touches scans running on a developer's machine.
-            try {
-                if (os.platform() === 'win32') {
-                    // The search text is split so this command's own command line does not match it.
-                    const script = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like ('*Oobee Back' + 'end*') -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
-                    execSync(`powershell -NoProfile -Command "${script}"`);
-                } else {
-                    execSync("pkill -f 'Oobee Backend' || true");
-                }
-            } catch (error) { /* nothing to kill */ }
-        }
+        await close();
     }
 }
 
-const validatePromptUpdateElements = async (launchWindow) => {
-   await expect(await launchWindow.getByText('Would you like to update now? It may take a few minutes.')).toBeVisible();
-   await expect(await launchWindow.getByRole('button', {name: 'Later'})).toBeVisible();
-   await expect(await launchWindow.getByRole('button', {name: 'Update'})).toBeVisible();
+const validatePromptUpdateElements = async (launchWindow, t) => {
+   await expect(await launchWindow.getByText(t['launch.updateDesc'])).toBeVisible();
+   await expect(await launchWindow.getByRole('button', {name: t['common.later']})).toBeVisible();
+   await expect(await launchWindow.getByRole('button', {name: t['common.update']})).toBeVisible();
 }
   
 const validateHomePageElements = async (mainWindow) => {
@@ -234,6 +257,7 @@ const validateResultPageElements = async (mainWindow) => {
 }
 
 const commons = {
+    launchApp,
     testHappyFlow,
     validateAdvancedPageOptionsLocator,
     validateHomePageElements,
