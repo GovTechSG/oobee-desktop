@@ -5,6 +5,11 @@ on:
   release:
     types: [published]
 
+# The build jobs run third-party npm code, so they only get a read-only token.
+# Publishing happens in the release job, which runs nothing from npm.
+permissions:
+  contents: read
+
 jobs:
   windows-install-purple:
     runs-on: windows-latest
@@ -12,6 +17,8 @@ jobs:
     steps:
       - name: Check out repository code
         uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
+        with:
+          persist-credentials: false
 
       - name: Enable Long File Path in Registry
         shell: pwsh
@@ -56,7 +63,7 @@ jobs:
       - name: Install Node Modules and Build for Windows
         run: |
           $env:Path = "${{github.workspace}}\nodejs-win;${{github.workspace}}\oobee-desktop\node_modules\.bin;$env:Path;";
-          npm install
+          npm ci --ignore-scripts
           npm run make-win
         env:
           CI: ""
@@ -135,14 +142,6 @@ jobs:
             oobee-desktop-windows.zip
             oobee-desktop-windows.zip.sha256
 
-      - name: Release Windows artifact
-        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1 / v0.1.15
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          files: |
-            oobee-desktop-windows.zip
-            oobee-desktop-windows.zip.sha256
-            
   mac-install-purple:
     runs-on: macos-latest
     environment: macos
@@ -166,6 +165,7 @@ jobs:
         uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
         with:
           path: ${{github.workspace}}
+          persist-credentials: false
 
       - name: Download node.js version from nodejs.org
         run: |
@@ -298,10 +298,34 @@ jobs:
             oobee-desktop-macos.zip
             oobee-desktop-macos.zip.sha256
 
-      - name: Release Mac artifact
+  release:
+    needs: [windows-install-purple, mac-install-purple]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: oobee-desktop-*
+          merge-multiple: true
+
+      - name: Check artifacts against their SHA-256 sidecars
+        run: |
+          set -euo pipefail
+          for f in oobee-desktop-windows.zip oobee-desktop-macos.zip; do
+            expected=$(tr -d '[:space:]' < "$f.sha256" | tr 'A-F' 'a-f')
+            actual=$(sha256sum "$f" | cut -d' ' -f1)
+            [ "$actual" = "$expected" ] || { echo "SHA-256 mismatch for $f" >&2; exit 1; }
+          done
+
+      - name: Release artifacts
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1 / v0.1.15
-        if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
+            oobee-desktop-windows.zip
+            oobee-desktop-windows.zip.sha256
             oobee-desktop-macos.zip
             oobee-desktop-macos.zip.sha256
