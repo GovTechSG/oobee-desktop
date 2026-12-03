@@ -6,7 +6,15 @@ on:
     types: [published]
 
 jobs:
+  # The installers are only built (and attached to the release) when the Desktop
+  # smoke tests pass on macOS and Windows. If they fail, no installer is published.
+  release-tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/playwright.yml
+
   windows-install-purple:
+    needs: release-tests
     runs-on: windows-latest
 
     steps:
@@ -144,6 +152,7 @@ jobs:
             oobee-desktop-windows.zip.sha256
             
   mac-install-purple:
+    needs: release-tests
     runs-on: macos-latest
     env:
       # Developer ID Application
