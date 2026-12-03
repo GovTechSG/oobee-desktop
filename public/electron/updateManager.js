@@ -99,7 +99,7 @@ const {
   hashPath,
 } = require("./constants");
 const { silentLogger, consoleLogger } = require("./logs");
-const { execSync, spawnSync } = require("child_process");
+const { execSync, execFileSync, spawnSync } = require("child_process");
 const {
   writeUserDetailsToFile,
   readUserDataFromFile,
@@ -310,10 +310,14 @@ const hashPrepackage = async (prepackagePath) => {
   });
 };
 
+// POSIX shell-quote: wrap in single quotes, rewriting each embedded ' as '\''.
+// Locally derived paths (app bundle location, results dir) are user-controlled.
+const shq = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
+
 // unzip backend zip for mac
 const unzipBackendAndCleanUp = async (zipPath) => {
-  let unzipCommand = `rm -rf '${backendPath}' && mkdir -p '${backendPath}' && tar -xf '${zipPath}' -C '${backendPath}' &&
-    cd '${backendPath}' &&
+  let unzipCommand = `rm -rf ${shq(backendPath)} && mkdir -p ${shq(backendPath)} && tar -xf ${shq(zipPath)} -C ${shq(backendPath)} &&
+    cd ${shq(backendPath)} &&
     './a11y_shell.sh' echo "Initialise"
     `;
 
@@ -462,7 +466,7 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   // the error page as the "zip" and moving on (which would fail cryptically at
   // ditto). Local filename stays stable — it's an internal temp path.
   const localZipPath = `${resultsPath}/oobee-desktop-mac.zip`;
-  const downloadCommand = `mkdir -p '${resultsPath}' && curl -fL '${downloadUrl}' -o '${localZipPath}'`;
+  const downloadCommand = `mkdir -p ${shq(resultsPath)} && curl -fL '${downloadUrl}' -o ${shq(localZipPath)}`;
 
   // Use a temporary name that won't trigger macOS security warnings.
   //
@@ -506,7 +510,7 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   // the existing app or extracting anything. The bundle is extracted and its
   // signature checked in that same dir, so what gets installed is what was checked.
   const requirement = `=${developerIdRequirement(teamId)}`;
-  const installCommand = `( tmp=$(mktemp -d) || exit 1; trap 'rm -rf "$tmp"' EXIT; cp '${localZipPath}' "$tmp/update.zip" && [ "$(shasum -a 256 "$tmp/update.zip" | cut -d' ' -f1)" = '${verifiedSha256}' ] && mkdir "$tmp/x" && ditto -xk "$tmp/update.zip" "$tmp/x" && [ -d "$tmp/x/${newAppName}" ] && { codesign --verify --deep --strict -R '${requirement}' "$tmp/x/${newAppName}" || exit ${SIGNATURE_CHECK_FAILED}; } && { [ ! -e '${macOSExecutablePath}' ] || mv '${macOSExecutablePath}' '${parentDir}/${tempAppName}'; } && rm -rf '${newAppPath}' && ditto "$tmp/x/${newAppName}" '${newAppPath}' && rm -f '${localZipPath}' && rm -rf '${parentDir}/${tempAppName}' && (xattr -rd com.apple.quarantine '${newAppPath}' 2>/dev/null || true) )`;
+  const installCommand = `( tmp=$(mktemp -d) || exit 1; trap 'rm -rf "$tmp"' EXIT; cp ${shq(localZipPath)} "$tmp/update.zip" && [ "$(shasum -a 256 "$tmp/update.zip" | cut -d' ' -f1)" = '${verifiedSha256}' ] && mkdir "$tmp/x" && ditto -xk "$tmp/update.zip" "$tmp/x" && [ -d "$tmp/x/${newAppName}" ] && { codesign --verify --deep --strict -R '${requirement}' "$tmp/x/${newAppName}" || exit ${SIGNATURE_CHECK_FAILED}; } && { [ ! -e ${shq(macOSExecutablePath)} ] || mv ${shq(macOSExecutablePath)} ${shq(`${parentDir}/${tempAppName}`)}; } && rm -rf ${shq(newAppPath)} && ditto "$tmp/x/${newAppName}" ${shq(newAppPath)} && rm -f ${shq(localZipPath)} && rm -rf ${shq(`${parentDir}/${tempAppName}`)} && (xattr -rd com.apple.quarantine ${shq(newAppPath)} 2>/dev/null || true) )`;
 
   // Try unprivileged first. If it fails for any reason (POSIX denial, MDM/Admin
   // By Request policy, SIP, etc.), fall back to the elevated path which triggers
@@ -549,8 +553,9 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
     const plistPath = path.join(newAppPath, "Contents", "Info.plist");
     let installedVersion;
     try {
-      installedVersion = execSync(
-        `plutil -extract CFBundleShortVersionString raw -o - '${plistPath}'`,
+      installedVersion = execFileSync(
+        "plutil",
+        ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", plistPath],
         { encoding: "utf8" }
       ).trim();
     } catch (e) {
