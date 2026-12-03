@@ -41,11 +41,17 @@ const safeGetEngineVersion = () => {
 }
 
 let currentChildProcess
+// A cancelled child that has not exited yet: { proc, done }.
+let stoppingChild = null
+let scanStarting = false
 let killChildProcessSignal = false
 let pendingCancelHandler = null
 
 let setKillChildProcessSignal = () => {
   console.log(`[scanManager] setKillChildProcessSignal: pendingCancelHandler=${!!pendingCancelHandler}, currentChildProcess=${!!currentChildProcess}`)
+  // Only arm while a scan is in flight, otherwise a stray abort would cancel
+  // the next scan on its first stdout chunk.
+  if (!currentChildProcess && !scanStarting) return
   killChildProcessSignal = true
   if (pendingCancelHandler) {
     const handler = pendingCancelHandler
@@ -104,8 +110,8 @@ const isSafeErrorLogPath = (rawPath) => {
 }
 
 const killChildProcess = () => {
-  if (currentChildProcess) {
-    const proc = currentChildProcess
+  for (const proc of [currentChildProcess, stoppingChild?.proc]) {
+    if (!proc) continue
     proc.kill('SIGTERM')
     setTimeout(() => {
       try { proc.kill('SIGKILL') } catch {}
@@ -195,6 +201,16 @@ const gracefullyStopChild = async (proc) => {
   if (isWindows) {
     await new Promise(r => setTimeout(r, 5000))
   }
+}
+
+// Tracks the child until it has exited so startScan can wait for it instead
+// of spawning a second engine alongside it.
+const stopChild = (proc) => {
+  const done = gracefullyStopChild(proc).finally(() => {
+    if (stoppingChild?.proc === proc) stoppingChild = null
+  })
+  stoppingChild = { proc, done }
+  return done
 }
 
 /**
@@ -387,9 +403,25 @@ const startScan = async (scanDetails, scanEvent) => {
   // overwrites currentChildProcess and orphans the earlier node/cli.js child
   // (plus its Chromium/Edge subprocesses), leaking file locks on the results
   // directory and stranding the earlier scan's stdout listeners.
-  if (currentChildProcess) {
+  if (currentChildProcess || scanStarting) {
     console.warn('[scanManager] startScan called while a scan is already in progress; rejecting')
     return { scanAlreadyRunning: true }
+  }
+
+  scanStarting = true
+  killChildProcessSignal = false
+  try {
+    return await runScan(scanDetails, scanEvent)
+  } finally {
+    scanStarting = false
+  }
+}
+
+const runScan = async (scanDetails, scanEvent) => {
+  // A previously cancelled engine may still be shutting down.
+  while (stoppingChild) {
+    console.log('[scanManager] waiting for cancelled scan process to exit')
+    await stoppingChild.done
   }
 
   const userData = readUserDataFromFile()
@@ -428,10 +460,13 @@ const startScan = async (scanDetails, scanEvent) => {
       resolve(result)
     }
 
+    const releaseCurrentChild = () => {
+      if (currentChildProcess === scan) currentChildProcess = null
+    }
+
     const performCancel = async () => {
       console.log('[scanManager] performCancel called')
-      const proc = currentChildProcess
-      currentChildProcess = null
+      releaseCurrentChild()
       killChildProcessSignal = false
 
       // Resolve immediately so the 'close' handler doesn't race
@@ -440,11 +475,7 @@ const startScan = async (scanDetails, scanEvent) => {
       scanEvent.emit('killScan')
       console.log('[scanManager] resolved with cancelled, killScan emitted')
 
-      if (proc) {
-        await gracefullyStopChild(proc)
-      } else {
-        console.log('[scanManager] performCancel: no process to kill')
-      }
+      await stopChild(scan)
 
       if (intermediateFolderName) {
         // On Windows, SIGINT kills the process without running oobee's cleanup.
@@ -519,6 +550,7 @@ const startScan = async (scanDetails, scanEvent) => {
     }
 
     const processStdoutLine = async (line) => {
+      if (hasResolved) return
       const trimmedLine = line.trim()
       if (!trimmedLine) return
 
@@ -586,7 +618,7 @@ const startScan = async (scanDetails, scanEvent) => {
         if (finalResultsFolderName) {
           const scanId = randomUUID()
           scanHistory[scanId] = finalResultsFolderName
-          currentChildProcess = null
+          releaseCurrentChild()
           await cleanUpIntermediateFolders(finalResultsFolderName)
           resolveOnce({ success: true, scanId })
           scanEvent.emit('scanningCompleted')
@@ -663,6 +695,7 @@ const startScan = async (scanDetails, scanEvent) => {
     })
 
     currentChildProcess = scan
+    scanStarting = false
     pendingCancelHandler = performCancel
 
     scan.stderr.setEncoding('utf8')
@@ -672,8 +705,11 @@ const startScan = async (scanDetails, scanEvent) => {
 
     scan.stdout.setEncoding('utf8')
     scan.stdout.on('data', async (data) => {
+      // Output from a cancelled/finished scan must not drive the UI of a newer one.
+      if (hasResolved) return
+
       if (killChildProcessSignal) {
-        currentChildProcess = null
+        releaseCurrentChild()
         killChildProcessSignal = false
 
         // Resolve immediately so the 'close' handler doesn't race
@@ -681,7 +717,7 @@ const startScan = async (scanDetails, scanEvent) => {
         resolveOnce({ cancelled: true })
         scanEvent.emit('killScan')
 
-        await gracefullyStopChild(scan)
+        await stopChild(scan)
 
         if (intermediateFolderName) {
           if (isWindows) {
@@ -705,7 +741,7 @@ const startScan = async (scanDetails, scanEvent) => {
     // Handles exit fallback when success markers are not emitted to stdout
     scan.on('close', async (code) => {
       if (hasResolved) {
-        currentChildProcess = null
+        releaseCurrentChild()
         return
       }
 
@@ -716,12 +752,12 @@ const startScan = async (scanDetails, scanEvent) => {
       }
 
       if (hasResolved) {
-        currentChildProcess = null
+        releaseCurrentChild()
         return
       }
 
       if (resultsReceived) {
-        currentChildProcess = null
+        releaseCurrentChild()
         return
       }
 
@@ -731,7 +767,7 @@ const startScan = async (scanDetails, scanEvent) => {
       if (hasGeneratedReportHtml()) {
         const scanId = randomUUID()
         scanHistory[scanId] = finalResultsFolderName
-        currentChildProcess = null
+        releaseCurrentChild()
         await cleanUpIntermediateFolders(finalResultsFolderName)
         resolveOnce({ success: true, scanId })
         scanEvent.emit('scanningCompleted')
@@ -739,12 +775,12 @@ const startScan = async (scanDetails, scanEvent) => {
       }
 
       if (noPagesScannedDetected) {
-        currentChildProcess = null
+        releaseCurrentChild()
         resolveOnce({ success: false })
         return
       }
 
-      currentChildProcess = null
+      releaseCurrentChild()
       resolveOnce({ success: false, statusCode: code ?? 0, httpResponseCode })
     })
   })

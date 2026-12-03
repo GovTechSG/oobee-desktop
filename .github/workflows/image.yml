@@ -145,15 +145,6 @@ jobs:
             
   mac-install-purple:
     runs-on: macos-latest
-    env:
-      # Developer ID Application
-      CER_B64:        ${{ secrets.ORG_DEVELOPER_ID_APPLICATION_CERT_CER }}
-      P12_B64:        ${{ secrets.ORG_DEVELOPER_ID_APPLICATION_PRIVATEKEY_P12 }}
-      P12_PASSWORD:   ${{ secrets.ORG_DEVELOPER_ID_APPLICATION_PRIVATEKEY_P12_PASSWORD }}
-      # Distribution (for installer/notarization)
-      DIST_CER_B64:   ${{ secrets.ORG_DISTRIBUTION_CERT_CER }}
-      DIST_P12_B64:   ${{ secrets.ORG_DISTRIBUTION_PRIVATEKEY_P12 }}
-      DIST_P12_PASS:  ${{ secrets.ORG_DISTRIBUTION_PRIVATEKEY_P12_PASSWORD }}
     environment: macos
     
     concurrency:
@@ -207,7 +198,25 @@ jobs:
           CI: ""
         working-directory: ${{github.workspace}}
 
+      # Install dependencies before any signing material is in the job, and
+      # without lifecycle scripts, so third-party install code never sees the
+      # signing keys, their passwords, or an unlocked signing keychain.
+      - name: Install Node Modules (no secrets)
+        run: npm ci --ignore-scripts
+        env:
+          CI: ""
+        working-directory: ${{github.workspace}}
+
       - name: Decode & import certs into temporary keychain
+        env:
+          # Developer ID Application
+          CER_B64:        ${{ secrets.ORG_DEVELOPER_ID_APPLICATION_CERT_CER }}
+          P12_B64:        ${{ secrets.ORG_DEVELOPER_ID_APPLICATION_PRIVATEKEY_P12 }}
+          P12_PASSWORD:   ${{ secrets.ORG_DEVELOPER_ID_APPLICATION_PRIVATEKEY_P12_PASSWORD }}
+          # Distribution (for installer/notarization)
+          DIST_CER_B64:   ${{ secrets.ORG_DISTRIBUTION_CERT_CER }}
+          DIST_P12_B64:   ${{ secrets.ORG_DISTRIBUTION_PRIVATEKEY_P12 }}
+          DIST_P12_PASS:  ${{ secrets.ORG_DISTRIBUTION_PRIVATEKEY_P12_PASSWORD }}
         run: |
           # --- prepare tmp dir ---
           mkdir -p /tmp/signing
@@ -257,10 +266,8 @@ jobs:
       #          | sed -E 's/^[[:space:]]*[0-9]+\) ([^"]+).*$/\1/')
       #     echo "id=$ID" >> $GITHUB_OUTPUT
 
-      - name: Install Node Modules and Build for Mac0S
-        run: |
-          npm install
-          npm run make-mac
+      - name: Build for MacOS
+        run: npm run make-mac
         env:
           CI: ""
           BE_TAG: "${{ vars.BE_TAG }}"

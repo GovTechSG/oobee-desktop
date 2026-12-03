@@ -49,7 +49,7 @@ const verifyArtifactSha256 = (artifactUrl, artifactPath) => new Promise((resolve
         if (actual !== expected) {
           return reject(new Error(`SHA-256 mismatch on ${artifactPath}: expected ${expected}, got ${actual}`));
         }
-        resolve();
+        resolve(actual);
       });
     });
     res.on("error", reject);
@@ -459,7 +459,6 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   //     non-zero with "Attribute not found" and break the whole && chain —
   //     making a successful install look like a failure.
   const tempAppName = `.Oobee.tmp.${Date.now()}.app`;
-  const installCommand = `{ [ ! -e '${macOSExecutablePath}' ] || mv '${macOSExecutablePath}' '${parentDir}/${tempAppName}'; } && ditto -xk '${localZipPath}' '${parentDir}' && rm -f '${localZipPath}' && rm -rf '${parentDir}/${tempAppName}' && (xattr -rd com.apple.quarantine '${newAppPath}' 2>/dev/null || true)`;
 
   await execCommand(downloadCommand);
 
@@ -468,13 +467,20 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   // or the hashes disagree, throw so we do not run ditto (which would extract
   // an unverified bundle into /Applications) or trigger an admin prompt on
   // behalf of an attacker-supplied zip.
+  let verifiedSha256;
   try {
-    await verifyArtifactSha256(downloadUrl, localZipPath);
+    verifiedSha256 = await verifyArtifactSha256(downloadUrl, localZipPath);
     consoleLogger.info(`Integrity check passed for ${downloadUrl}`);
   } catch (err) {
     try { fs.unlinkSync(localZipPath); } catch (_) {}
     throw new Error(`Frontend integrity check failed: ${err.message}`);
   }
+
+  // localZipPath is user-writable and can be swapped after the check above
+  // (e.g. while the admin prompt is open). Copy it into a fresh mktemp dir —
+  // root-owned on the elevated path — and re-verify that copy before moving
+  // the existing app or extracting anything.
+  const installCommand = `( tmp=$(mktemp -d) || exit 1; trap 'rm -rf "$tmp"' EXIT; cp '${localZipPath}' "$tmp/update.zip" && [ "$(shasum -a 256 "$tmp/update.zip" | cut -d' ' -f1)" = '${verifiedSha256}' ] && { [ ! -e '${macOSExecutablePath}' ] || mv '${macOSExecutablePath}' '${parentDir}/${tempAppName}'; } && ditto -xk "$tmp/update.zip" '${parentDir}' && rm -f '${localZipPath}' && rm -rf '${parentDir}/${tempAppName}' && (xattr -rd com.apple.quarantine '${newAppPath}' 2>/dev/null || true) )`;
 
   // Try unprivileged first. If it fails for any reason (POSIX denial, MDM/Admin
   // By Request policy, SIP, etc.), fall back to the elevated path which triggers
