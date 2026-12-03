@@ -26,8 +26,8 @@
     "eject": "react-scripts eject",
     "package": "electron-forge package",
     "make": "react-scripts build && electron-forge make",
-    "make-mac": "rm -rf ./out && bash scripts/fetch-backend-mac.sh /tmp/oobee-portable-mac.zip && react-scripts build && electron-forge make --arch=universal --platform darwin",
-    "make-mac-arm64-only": "rm -rf ./out && bash scripts/fetch-backend-mac.sh /tmp/oobee-portable-mac.zip && react-scripts build && electron-forge make --arch=arm64 --platform darwin",
+    "make-mac": "rm -rf ./out ./.backend && bash scripts/fetch-backend-mac.sh && react-scripts build && electron-forge make --arch=universal --platform darwin",
+    "make-mac-arm64-only": "rm -rf ./out ./.backend && bash scripts/fetch-backend-mac.sh && react-scripts build && electron-forge make --arch=arm64 --platform darwin",
     "make-win": "react-scripts build && electron-forge make --arch=x64 --platform win32",
     "make-win-arm64": "react-scripts build && electron-forge make --arch=arm64 --platform win32"
   },
