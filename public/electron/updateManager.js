@@ -352,6 +352,10 @@ const getLatestFrontendVersion = (latestRelease, latestPreRelease) => {
  * Spawns a PowerShell process to download and unzip the frontend
  * @returns {Promise<void>} void if the frontend was downloaded and unzipped successfully
  */
+// PowerShell single-quoted literal: no $ or subexpression expansion. PowerShell
+// also accepts U+2018-U+201B as single quotes, so those are doubled too.
+const psq = (v) => `'${String(v).replace(/['\u2018\u2019\u201A\u201B]/g, "$&$&")}'`;
+
 const downloadAndUnzipFrontendWindows = async (tag, baseUrl = undefined, windowsZipName = undefined, windowsInstallerName = undefined) => {
   // The tag / baseUrl / asset-name fields all flow from the remote release
   // catalog, and the download URL and the PowerShell script are built by
@@ -379,11 +383,11 @@ const downloadAndUnzipFrontendWindows = async (tag, baseUrl = undefined, windows
   $ErrorActionPreference = "Stop"
   $webClient = New-Object System.Net.WebClient
   try {
-    If (!(Test-Path -Path "${resultsPath}")) {
-      New-Item -ItemType Directory -Path "${resultsPath}"
+    If (!(Test-Path -Path ${psq(resultsPath)})) {
+      New-Item -ItemType Directory -Path ${psq(resultsPath)}
     }
-    $webClient.DownloadFile("${downloadUrl}", "${localZipPath}")
-    $webClient.DownloadFile("${downloadUrl}.sha256", "${localZipPath}.sha256")
+    $webClient.DownloadFile(${psq(downloadUrl)}, ${psq(localZipPath)})
+    $webClient.DownloadFile(${psq(`${downloadUrl}.sha256`)}, ${psq(`${localZipPath}.sha256`)})
   } catch {
     Write-Host "Error: Unable to download frontend"
     throw "Unable to download frontend"
@@ -391,20 +395,20 @@ const downloadAndUnzipFrontendWindows = async (tag, baseUrl = undefined, windows
   }
 
   try {
-    $expected = (Get-Content -Raw -Path "${localZipPath}.sha256").Trim().Split()[0].ToLower()
+    $expected = (Get-Content -Raw -Path ${psq(`${localZipPath}.sha256`)}).Trim().Split()[0].ToLower()
     if (-not $expected -or $expected.Length -ne 64) { throw "Invalid SHA-256 sidecar" }
-    $actual = (Get-FileHash -Path "${localZipPath}" -Algorithm SHA256).Hash.ToLower()
+    $actual = (Get-FileHash -Path ${psq(localZipPath)} -Algorithm SHA256).Hash.ToLower()
     if ($actual -ne $expected) { throw "SHA-256 mismatch: expected $expected got $actual" }
-    Remove-Item -Path "${localZipPath}.sha256" -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path ${psq(`${localZipPath}.sha256`)} -Force -ErrorAction SilentlyContinue
   } catch {
     Write-Host "Error: Frontend integrity check failed"
-    Remove-Item -Path "${localZipPath}","${localZipPath}.sha256" -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path ${psq(localZipPath)},${psq(`${localZipPath}.sha256`)} -Force -ErrorAction SilentlyContinue
     throw "Frontend integrity check failed"
     exit 3
   }
 
   try {
-    Expand-Archive -Path "${localZipPath}" -DestinationPath "${extractDir}" -Force
+    Expand-Archive -Path ${psq(localZipPath)} -DestinationPath ${psq(extractDir)} -Force
   } catch {
     Write-Host "Error: Unable to unzip frontend"
     throw "Unable to unzip frontend"
@@ -610,17 +614,18 @@ const spawnScriptToLaunchInstaller = (installerPath) => {
 
 // MacOS only
 const validateZipFile = async (zipPath) => {
-  const isZipValid = async (zipPath) => {
-    const command = `
-      if unzip -t "${zipPath}" >/dev/null 2>&1; then
-        echo "true" 
-      else
-        echo "false"
-      fi
-    `;
-    const result = await execCommand(command);
-    return result.trim() === "true";
-  };
+  // Async so testing a large zip doesn't block the main process.
+  const isZipValid = (zipPath) =>
+    new Promise((resolve) => {
+      const child = spawn("unzip", ["-t", zipPath], { cwd: appPath, stdio: "ignore" });
+      currentChildProcess = child;
+      const done = (ok) => {
+        currentChildProcess = null;
+        resolve(ok);
+      };
+      child.on("error", () => done(false));
+      child.on("close", (code) => done(code === 0));
+    });
   return fs.existsSync(zipPath) && (await isZipValid(zipPath));
 };
 
