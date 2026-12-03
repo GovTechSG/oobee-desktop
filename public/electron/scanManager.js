@@ -25,7 +25,7 @@ const {
   uploadFolderName,
 } = require('./constants')
 const { readUserDataFromFile, createExportDir, getProxySettings, getIncludeProxy } = require('./userDataManager')
-const { getEngineVersion } = require('./constants')
+const { getEngineVersion, isCITest } = require('./constants')
 const { getUiLanguage } = require('./localeManager')
 const { getScanLanguageArgs, applyScanLanguageEnv } = require('./scanLanguage')
 const scanHistory = {}
@@ -632,6 +632,7 @@ const startScan = async (scanDetails, scanEvent) => {
           GOOGLE_SAFE_BROWSING: '1',
           OOBEE_SENTRY_DSN: 'https://9f2001daae75a14b01e65a67eabfa404@o4509047624761344.ingest.us.sentry.io/4510751209160704',
           CRAWLEE_SYSTEM_INFO_V2: '1',
+          ...(isCITest() && { OOBEE_DISABLE_TELEMETRY: '1' }),
           PLAYWRIGHT_BROWSERS_PATH: `${playwrightBrowsersPath}`,
           PATH: getPathVariable(),
           ...(chromeDataDirOverride && { OOBEE_CHROME_DATA_DIR: chromeDataDirOverride }),

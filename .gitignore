@@ -139,3 +139,6 @@ dist
 
 #docs 
 /docs
+
+#engine logs collected by the Playwright workflow
+/engine-logs/
