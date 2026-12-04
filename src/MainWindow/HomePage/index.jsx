@@ -283,7 +283,12 @@ const HomePage = ({ appVersionInfo, setCompletedScanId }) => {
       return
     }
 
-    window.localStorage.setItem('scanDetails', JSON.stringify(scanDetails))
+    // localStorage is persisted to disk; never store Basic Auth credentials.
+    const persistedScanDetails = { ...scanDetails }
+    try {
+      persistedScanDetails.scanUrl = urlWithoutAuth(scanDetails.scanUrl).toString()
+    } catch {}
+    window.localStorage.setItem('scanDetails', JSON.stringify(persistedScanDetails))
 
     let hasNavigatedToScanning = false
     window.services.scanStarted(() => {
