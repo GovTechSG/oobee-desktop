@@ -303,3 +303,39 @@ PowerShell is not available or is blocked. Skipping PowerShell-dependent step.
 - Error handling should be platform-aware
 
 ---
+
+---
+
+# Smoke Tests (Playwright)
+
+The Playwright tests in `tests/` start the real Electron app (`public/electron/main.js`, built UI in `build/`), scan a small local site and check the result.
+
+```shell
+npm ci
+npm run build                      # the tests use the built UI
+npx playwright test --workers 1    # all smoke tests
+npx playwright show-report         # open the HTML report (playwright-report/)
+```
+
+## What is tested
+- `tests/websiteDesktop.test.js`, `websiteMobile.test.js`: a website scan starts and finishes (desktop and mobile device).
+- `tests/knownIssues.test.js`: `tests/fixtures/site/bad.html` must report Must Fix issues and `good.html` must report none. Issue counts are read from `report.csv` in the scan folder (4th column: `mustFix`, `goodToFix`, `needsReview`).
+- `tests/japaneseUi.test.js`: the app starts with the UI in Japanese.
+- `tests/sitemapDesktop.test.js`, `sitemapMobile.test.js`: skipped unless `OOBEE_TEST_SITEMAP_URL` is set. The engine refuses sitemaps on local addresses (SSRF protection), so a local fixture cannot be used.
+- `tests/fixtures/server.js` serves `tests/fixtures/site/` on `127.0.0.1:4173` (`OOBEE_TEST_PORT` changes the port); Playwright starts it through `webServer`.
+
+## Needs and environment variables
+- The Oobee engine must be installed: macOS `~/Library/Application Support/Oobee/Oobee Backend/oobee/dist/cli.js`; Windows `..\Oobee Backend` next to the checkout, `%APPDATA%\Oobee Desktop` or `%PROGRAMFILES%\Oobee Desktop`. The test fails early with a clear message if it is missing; `OOBEE_TEST_SKIP_ENGINE_CHECK=1` skips the check.
+- `userData.txt` must hold name and email so the first-launch form is skipped (CI writes it).
+- `OOBEE_SMOKE_TEST=1` (set by `tests/common.js`) makes `isCITest()` in `public/electron/constants.js` true for an unpackaged app only: no Sentry in the app and `OOBEE_DISABLE_TELEMETRY=1` for the engine. Packaged builds ignore it. Do not weaken that check.
+- `OOBEE_DESKTOP_LANGUAGE` forces the UI language. Scan tests are pinned to English; only the Japanese test changes it.
+- `SB_DB_TIMEOUT_MS=30000` (set in CI): on a fresh machine the engine waits up to 5 minutes for the Safe Browsing database on its first scan, which never arrives on a CI runner.
+- The update prompt is answered with "Later" so a test run never updates the app or engine.
+
+## CI
+- `.github/workflows/playwright.yml` runs on every pull request, on pushes to `main` and manually, on `macos-latest` and `windows-latest` in parallel. The engine version comes from the `BE_TAG` repo variable.
+- Playwright retries failed tests 2 times on CI and none locally. A test that only passes on a retry is reported as flaky: open an issue, do not raise the retry count.
+- Each test closes the app and, on CI, kills leftover engine processes; keep that cleanup in `tests/common.js` or a failed test can hang the worker for 5 minutes.
+- Artifacts per OS (`playwright-report-<os>`): the Playwright report and traces, and the engine logs (`engine-logs/`). Read the engine logs first when a scan hangs.
+- Do not ignore a failing check. Re-run failed jobs once only for an infrastructure problem (runner lost, download timeout, hang); otherwise fix the cause.
+
