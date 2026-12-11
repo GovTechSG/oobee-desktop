@@ -49,7 +49,7 @@ const verifyArtifactSha256 = (artifactUrl, artifactPath) => new Promise((resolve
         if (actual !== expected) {
           return reject(new Error(`SHA-256 mismatch on ${artifactPath}: expected ${expected}, got ${actual}`));
         }
-        resolve();
+        resolve(actual);
       });
     });
     res.on("error", reject);
@@ -99,7 +99,7 @@ const {
   hashPath,
 } = require("./constants");
 const { silentLogger, consoleLogger } = require("./logs");
-const { execSync } = require("child_process");
+const { execSync, execFileSync, spawnSync } = require("child_process");
 const {
   writeUserDetailsToFile,
   readUserDataFromFile,
@@ -276,6 +276,25 @@ const execCommandElevated = async (command, prompt = "Updater wants to install n
   });
 };
 
+// The SHA-256 sidecar comes from the same release as the zip, so it only proves
+// the download wasn't corrupted. Authenticity comes from requiring the update to
+// be Developer ID signed (Apple-anchored) by the same team as the running app.
+const developerIdRequirement = (teamId) =>
+  `anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "${teamId}"`;
+
+const SIGNATURE_CHECK_FAILED = 42;
+
+const getRunningAppTeamId = () => {
+  // codesign -d writes its report to stderr.
+  const details = spawnSync("codesign", ["-dv", "--verbose=4", macOSExecutablePath], { encoding: "utf8" });
+  const match = /^TeamIdentifier=([A-Z0-9]{10})$/m.exec(`${details.stdout || ""}${details.stderr || ""}`);
+  if (!match) return null;
+  const verify = spawnSync("codesign", ["--verify", "-R", `=${developerIdRequirement(match[1])}`, macOSExecutablePath], {
+    stdio: "ignore",
+  });
+  return verify.status === 0 ? match[1] : null;
+};
+
 // get hash value of prepackage zip
 const hashPrepackage = async (prepackagePath) => {
   const zipFileReadStream = fs.createReadStream(prepackagePath);
@@ -291,10 +310,14 @@ const hashPrepackage = async (prepackagePath) => {
   });
 };
 
+// POSIX shell-quote: wrap in single quotes, rewriting each embedded ' as '\''.
+// Locally derived paths (app bundle location, results dir) are user-controlled.
+const shq = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
+
 // unzip backend zip for mac
 const unzipBackendAndCleanUp = async (zipPath) => {
-  let unzipCommand = `rm -rf '${backendPath}' && mkdir -p '${backendPath}' && tar -xf '${zipPath}' -C '${backendPath}' &&
-    cd '${backendPath}' &&
+  let unzipCommand = `rm -rf ${shq(backendPath)} && mkdir -p ${shq(backendPath)} && tar -xf ${shq(zipPath)} -C ${shq(backendPath)} &&
+    cd ${shq(backendPath)} &&
     './a11y_shell.sh' echo "Initialise"
     `;
 
@@ -329,6 +352,10 @@ const getLatestFrontendVersion = (latestRelease, latestPreRelease) => {
  * Spawns a PowerShell process to download and unzip the frontend
  * @returns {Promise<void>} void if the frontend was downloaded and unzipped successfully
  */
+// PowerShell single-quoted literal: no $ or subexpression expansion. PowerShell
+// also accepts U+2018-U+201B as single quotes, so those are doubled too.
+const psq = (v) => `'${String(v).replace(/['\u2018\u2019\u201A\u201B]/g, "$&$&")}'`;
+
 const downloadAndUnzipFrontendWindows = async (tag, baseUrl = undefined, windowsZipName = undefined, windowsInstallerName = undefined) => {
   // The tag / baseUrl / asset-name fields all flow from the remote release
   // catalog, and the download URL and the PowerShell script are built by
@@ -356,11 +383,11 @@ const downloadAndUnzipFrontendWindows = async (tag, baseUrl = undefined, windows
   $ErrorActionPreference = "Stop"
   $webClient = New-Object System.Net.WebClient
   try {
-    If (!(Test-Path -Path "${resultsPath}")) {
-      New-Item -ItemType Directory -Path "${resultsPath}"
+    If (!(Test-Path -Path ${psq(resultsPath)})) {
+      New-Item -ItemType Directory -Path ${psq(resultsPath)}
     }
-    $webClient.DownloadFile("${downloadUrl}", "${localZipPath}")
-    $webClient.DownloadFile("${downloadUrl}.sha256", "${localZipPath}.sha256")
+    $webClient.DownloadFile(${psq(downloadUrl)}, ${psq(localZipPath)})
+    $webClient.DownloadFile(${psq(`${downloadUrl}.sha256`)}, ${psq(`${localZipPath}.sha256`)})
   } catch {
     Write-Host "Error: Unable to download frontend"
     throw "Unable to download frontend"
@@ -368,20 +395,20 @@ const downloadAndUnzipFrontendWindows = async (tag, baseUrl = undefined, windows
   }
 
   try {
-    $expected = (Get-Content -Raw -Path "${localZipPath}.sha256").Trim().Split()[0].ToLower()
+    $expected = (Get-Content -Raw -Path ${psq(`${localZipPath}.sha256`)}).Trim().Split()[0].ToLower()
     if (-not $expected -or $expected.Length -ne 64) { throw "Invalid SHA-256 sidecar" }
-    $actual = (Get-FileHash -Path "${localZipPath}" -Algorithm SHA256).Hash.ToLower()
+    $actual = (Get-FileHash -Path ${psq(localZipPath)} -Algorithm SHA256).Hash.ToLower()
     if ($actual -ne $expected) { throw "SHA-256 mismatch: expected $expected got $actual" }
-    Remove-Item -Path "${localZipPath}.sha256" -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path ${psq(`${localZipPath}.sha256`)} -Force -ErrorAction SilentlyContinue
   } catch {
     Write-Host "Error: Frontend integrity check failed"
-    Remove-Item -Path "${localZipPath}","${localZipPath}.sha256" -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path ${psq(localZipPath)},${psq(`${localZipPath}.sha256`)} -Force -ErrorAction SilentlyContinue
     throw "Frontend integrity check failed"
     exit 3
   }
 
   try {
-    Expand-Archive -Path "${localZipPath}" -DestinationPath "${extractDir}" -Force
+    Expand-Archive -Path ${psq(localZipPath)} -DestinationPath ${psq(extractDir)} -Force
   } catch {
     Write-Host "Error: Unable to unzip frontend"
     throw "Unable to unzip frontend"
@@ -443,7 +470,7 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   // the error page as the "zip" and moving on (which would fail cryptically at
   // ditto). Local filename stays stable — it's an internal temp path.
   const localZipPath = `${resultsPath}/oobee-desktop-mac.zip`;
-  const downloadCommand = `mkdir -p '${resultsPath}' && curl -fL '${downloadUrl}' -o '${localZipPath}'`;
+  const downloadCommand = `mkdir -p ${shq(resultsPath)} && curl -fL '${downloadUrl}' -o ${shq(localZipPath)}`;
 
   // Use a temporary name that won't trigger macOS security warnings.
   //
@@ -459,7 +486,11 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   //     non-zero with "Attribute not found" and break the whole && chain —
   //     making a successful install look like a failure.
   const tempAppName = `.Oobee.tmp.${Date.now()}.app`;
-  const installCommand = `{ [ ! -e '${macOSExecutablePath}' ] || mv '${macOSExecutablePath}' '${parentDir}/${tempAppName}'; } && ditto -xk '${localZipPath}' '${parentDir}' && rm -f '${localZipPath}' && rm -rf '${parentDir}/${tempAppName}' && (xattr -rd com.apple.quarantine '${newAppPath}' 2>/dev/null || true)`;
+
+  const teamId = getRunningAppTeamId();
+  if (!teamId) {
+    throw new Error("Frontend signature check failed: the running app is not Developer ID signed, so the update cannot be authenticated");
+  }
 
   await execCommand(downloadCommand);
 
@@ -468,13 +499,22 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   // or the hashes disagree, throw so we do not run ditto (which would extract
   // an unverified bundle into /Applications) or trigger an admin prompt on
   // behalf of an attacker-supplied zip.
+  let verifiedSha256;
   try {
-    await verifyArtifactSha256(downloadUrl, localZipPath);
+    verifiedSha256 = await verifyArtifactSha256(downloadUrl, localZipPath);
     consoleLogger.info(`Integrity check passed for ${downloadUrl}`);
   } catch (err) {
     try { fs.unlinkSync(localZipPath); } catch (_) {}
     throw new Error(`Frontend integrity check failed: ${err.message}`);
   }
+
+  // localZipPath is user-writable and can be swapped after the check above
+  // (e.g. while the admin prompt is open). Copy it into a fresh mktemp dir —
+  // root-owned on the elevated path — and re-verify that copy before moving
+  // the existing app or extracting anything. The bundle is extracted and its
+  // signature checked in that same dir, so what gets installed is what was checked.
+  const requirement = `=${developerIdRequirement(teamId)}`;
+  const installCommand = `( tmp=$(mktemp -d) || exit 1; trap 'rm -rf "$tmp"' EXIT; cp ${shq(localZipPath)} "$tmp/update.zip" && [ "$(shasum -a 256 "$tmp/update.zip" | cut -d' ' -f1)" = '${verifiedSha256}' ] && mkdir "$tmp/x" && ditto -xk "$tmp/update.zip" "$tmp/x" && [ -d "$tmp/x/${newAppName}" ] && { codesign --verify --deep --strict -R '${requirement}' "$tmp/x/${newAppName}" || exit ${SIGNATURE_CHECK_FAILED}; } && { [ ! -e ${shq(macOSExecutablePath)} ] || mv ${shq(macOSExecutablePath)} ${shq(`${parentDir}/${tempAppName}`)}; } && rm -rf ${shq(newAppPath)} && ditto "$tmp/x/${newAppName}" ${shq(newAppPath)} && rm -f ${shq(localZipPath)} && rm -rf ${shq(`${parentDir}/${tempAppName}`)} && (xattr -rd com.apple.quarantine ${shq(newAppPath)} 2>/dev/null || true) )`;
 
   // Try unprivileged first. If it fails for any reason (POSIX denial, MDM/Admin
   // By Request policy, SIP, etc.), fall back to the elevated path which triggers
@@ -487,6 +527,11 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
     installed = true;
     consoleLogger.info("Install completed without elevation");
   } catch (err) {
+    // Elevating can't make a bad signature pass, so don't prompt for admin credentials.
+    if (err.code === SIGNATURE_CHECK_FAILED) {
+      try { fs.unlinkSync(localZipPath); } catch (_) {}
+      throw new Error("Frontend signature check failed: the update is not signed by the same Developer ID team as this app");
+    }
     consoleLogger.warn(`Unprivileged install failed: ${err.message}. Falling back to elevated install.`);
   }
 
@@ -512,8 +557,9 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
     const plistPath = path.join(newAppPath, "Contents", "Info.plist");
     let installedVersion;
     try {
-      installedVersion = execSync(
-        `plutil -extract CFBundleShortVersionString raw -o - '${plistPath}'`,
+      installedVersion = execFileSync(
+        "plutil",
+        ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", plistPath],
         { encoding: "utf8" }
       ).trim();
     } catch (e) {
@@ -568,17 +614,18 @@ const spawnScriptToLaunchInstaller = (installerPath) => {
 
 // MacOS only
 const validateZipFile = async (zipPath) => {
-  const isZipValid = async (zipPath) => {
-    const command = `
-      if unzip -t "${zipPath}" >/dev/null 2>&1; then
-        echo "true" 
-      else
-        echo "false"
-      fi
-    `;
-    const result = await execCommand(command);
-    return result.trim() === "true";
-  };
+  // Async so testing a large zip doesn't block the main process.
+  const isZipValid = (zipPath) =>
+    new Promise((resolve) => {
+      const child = spawn("unzip", ["-t", zipPath], { cwd: appPath, stdio: "ignore" });
+      currentChildProcess = child;
+      const done = (ok) => {
+        currentChildProcess = null;
+        resolve(ok);
+      };
+      child.on("error", () => done(false));
+      child.on("close", (code) => done(code === 0));
+    });
   return fs.existsSync(zipPath) && (await isZipValid(zipPath));
 };
 
