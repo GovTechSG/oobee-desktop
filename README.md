@@ -92,6 +92,33 @@ npm run start
 
 An application window should be open with the inserted version. You may debug the app through Terminal / PowerShell window.
 
+#### Run the smoke tests
+
+The Playwright smoke tests start the app, scan a small local test site (`tests/fixtures/site/`) and check the result. They need the Oobee engine installed next to the app (see "Special information about Mac and Windows development" above).
+
+```shell
+npm ci
+npm run build
+npx playwright test --workers 1
+```
+
+- `OOBEE_TEST_SKIP_ENGINE_CHECK=1` skips the check that the engine is installed.
+- The two sitemap tests are skipped unless `OOBEE_TEST_SITEMAP_URL` points to a sitemap the engine may scan (it refuses local addresses).
+- `SB_DB_TIMEOUT_MS=30000` shortens the engine's wait for the Safe Browsing database on a fresh machine.
+- The HTML report is written to `playwright-report/` (open it with `npx playwright show-report`).
+
+On GitHub, the `Playwright Tests` workflow runs the same tests on macOS and Windows for every pull request, and release builds (`image.yml`) wait for them. More detail is in `AGENTS.md`.
+
+#### What to do when a test fails or is flaky
+
+1. A red check is never ignored, and never merged over.
+2. The pull request author looks first. For failures on `main`, in a scheduled run or in a release run, the QE looks first and tells the team.
+3. If the log shows an infrastructure problem (runner lost, download timeout, job hung), re-run the failed jobs once. If it fails again, treat it as a real failure.
+4. Playwright retries a failed test 2 times on CI and none locally. Do not raise the retry count to hide a failing test.
+5. A flaky test (passes only on retry, or fails then passes on a re-run with no code change) gets an issue within one working day, with the run link. Fix it within the sprint. If it is not fixed after 2 weeks, skip it with `test.skip` and a comment that links the issue, so the checks stay trustworthy.
+6. A failed release check (`release-tests` in `image.yml`) stops the release. Re-run once for an infrastructure problem; otherwise stop and tell the team. Do not bypass the check by editing the workflow on a branch.
+7. After a month, review the pass rate of each smoke test (`gh run list --workflow playwright.yml`) and adjust this rule.
+
 #### Facing issues?
 
 Open an [issue ticket](https://github.com/GovTechSG/oobee-desktop/issues) for assistance.
