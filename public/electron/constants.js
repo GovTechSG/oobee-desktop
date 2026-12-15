@@ -7,8 +7,14 @@ const { execSync } = require("child_process");
 const appPath = (() => {
   if (os.platform() === "win32") {
     try {
-      // Prefer relative path to Frontend if provided and contains "Oobee Backend"
-      const windowsAppParentPath = path.join(process.cwd(), "..");
+      // Installed builds run "<install>\Oobee Frontend\Oobee.exe", so derive the
+      // root from the exe, never the launch cwd (which a caller can point at a
+      // folder holding a planted "Oobee Backend"). Unpackaged dev/smoke-test runs
+      // have no install and use the checkout's parent folder instead.
+      const { app } = require("electron");
+      const windowsAppParentPath = app.isPackaged
+        ? path.join(path.dirname(app.getPath("exe")), "..")
+        : path.join(process.cwd(), "..");
       if (
         windowsAppParentPath &&
         fs.existsSync(path.join(windowsAppParentPath, "Oobee Backend"))

@@ -5,11 +5,12 @@ const {
   app: electronApp,
   BrowserWindow,
   ipcMain,
-  shell,
   session,
   dialog,
   powerMonitor,
 } = require('electron')
+// Must load before any module registers ipcMain handlers.
+const { openExternalIfWeb } = require('./windowGuard')
 const Sentry = require('@sentry/electron/main')
 const localeManager = require('./localeManager')
 const os = require('os')
@@ -445,21 +446,7 @@ app.on('ready', async () => {
     }, 500)
   })
 
-  ipcMain.on('openLink', (_event, url) => {
-    // Anything reachable through preload's contextBridge is renderer-controlled,
-    // so validate before shelling out to the OS. Only allow http/https/mailto —
-    // reject file://, javascript:, chrome-extension: etc. that could exec code
-    // or leak local files when passed to shell.openExternal.
-    if (typeof url !== 'string' || url.length === 0 || url.length > 4096) return
-    let parsed
-    try {
-      parsed = new URL(url)
-    } catch (e) {
-      return
-    }
-    if (!['http:', 'https:', 'mailto:'].includes(parsed.protocol)) return
-    shell.openExternal(parsed.toString())
-  })
+  ipcMain.on('openLink', (_event, url) => openExternalIfWeb(url))
 
   ipcMain.handle('getEngineVersion', () => {
     return constants.getEngineVersion()

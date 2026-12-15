@@ -4,11 +4,21 @@ on:
   workflow_run:
     workflows: ["Build MacOS and Windows image"]
     types:
-      - completed  # Runs only when the other workflow finishes
+      - completed  # Fires for every conclusion; the job below filters to success
 
 jobs:
   generate_latest_release_json:
+    # A failed/cancelled build may leave the release without assets; don't advertise it to clients.
+    # Only builds triggered by a published release are tied to a release tag (head_branch);
+    # manual workflow_dispatch runs must not move the catalog.
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'release' }}
+    # Serialize catalog runs so out-of-order completions can't publish a stale/partial catalog.
+    concurrency:
+      group: release-catalog
+      cancel-in-progress: false
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
     - name: Checkout code
@@ -18,9 +28,35 @@ jobs:
 
     - name: Get release data
       run: |
-        LATEST_RELEASE=$(curl -s "https://api.github.com/repos/GovTechSG/oobee-desktop/releases/latest")
-        ALL_RELEASES=$(curl -s "https://api.github.com/repos/GovTechSG/oobee-desktop/releases")
-        
+        set -euo pipefail
+        AUTH_HEADER="Authorization: Bearer ${GITHUB_TOKEN}"
+        LATEST_RELEASE=$(curl -fsS -H "$AUTH_HEADER" "https://api.github.com/repos/GovTechSG/oobee-desktop/releases/latest")
+        ALL_RELEASES=$(curl -fsS -H "$AUTH_HEADER" "https://api.github.com/repos/GovTechSG/oobee-desktop/releases")
+
+        # The release built by the triggering run (head_branch is the tag for release events)
+        BUILT_TAG="$WORKFLOW_RUN_HEAD_BRANCH"
+        BUILT_RELEASE=$(echo "$ALL_RELEASES" | jq -c --arg t "$BUILT_TAG" '[.[] | select(.tag_name == $t)][0] // empty')
+        if [ -z "$BUILT_RELEASE" ]; then
+          echo "Release $BUILT_TAG built by this run was not found; not updating catalog." >&2
+          exit 1
+        fi
+
+        # Never advertise a release whose assets or SHA-256 sidecars are missing
+        verify_assets() {
+          for a in oobee-desktop-macos.zip oobee-desktop-windows.zip; do
+            if ! echo "$1" | jq -e --arg a "$a" '[.assets[].name] | (index($a) != null) and (index($a + ".sha256") != null)' >/dev/null; then
+              echo "Release $(echo "$1" | jq -r '.tag_name') is missing $a or $a.sha256; not updating catalog." >&2
+              exit 1
+            fi
+          done
+        }
+        verify_assets "$BUILT_RELEASE"
+        verify_assets "$LATEST_RELEASE"
+        LATEST_PRE_RELEASE=$(echo "$ALL_RELEASES" | jq -c '[.[] | select(.prerelease)][0] // empty')
+        if [ -n "$LATEST_PRE_RELEASE" ]; then
+          verify_assets "$LATEST_PRE_RELEASE"
+        fi
+
         # Extract the latest release and pre-release tags
         LATEST_RELEASE_TAG=$(echo "$LATEST_RELEASE" | jq -r '.tag_name')
         LATEST_PRE_RELEASE_TAG=$(echo "$ALL_RELEASES" | jq -r '[.[] | select(.prerelease) | .tag_name] | first')
@@ -62,6 +98,7 @@ jobs:
         }" > docs/latest-release.json
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        WORKFLOW_RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
 
     - name: Show generated JSON
       run: cat docs/latest-release.json

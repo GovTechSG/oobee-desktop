@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
-contextBridge.exposeInMainWorld("services", {
+const services = {
   getVersionInfo: (callback) => {
     ipcRenderer.on("versionInfo", (event, data) => {
       callback(data);
@@ -146,4 +146,9 @@ contextBridge.exposeInMainWorld("services", {
     setProxySettings: async (proxyValue) => ipcRenderer.invoke("setProxySettings", proxyValue),
     getIncludeProxy: async () => ipcRenderer.invoke("getIncludeProxy"),
     setIncludeProxy: async (includeProxyValue) => ipcRenderer.invoke("setIncludeProxy", includeProxyValue),
-  });
+  };
+
+// Only the bundled UI gets the bridge; main decides from the frame's real URL.
+if (ipcRenderer.sendSync("isAppFrame") === true) {
+  contextBridge.exposeInMainWorld("services", services);
+}
