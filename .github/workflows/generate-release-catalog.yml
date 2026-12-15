@@ -8,6 +8,8 @@ on:
 
 jobs:
   generate_latest_release_json:
+    # Only refresh the catalog when the image build succeeded.
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
 
     steps:
@@ -18,8 +20,8 @@ jobs:
 
     - name: Get release data
       run: |
-        LATEST_RELEASE=$(curl -s "https://api.github.com/repos/GovTechSG/oobee-desktop/releases/latest")
-        ALL_RELEASES=$(curl -s "https://api.github.com/repos/GovTechSG/oobee-desktop/releases")
+        LATEST_RELEASE=$(curl -sS --fail -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/GovTechSG/oobee-desktop/releases/latest")
+        ALL_RELEASES=$(curl -sS --fail -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/GovTechSG/oobee-desktop/releases")
         
         # Extract the latest release and pre-release tags
         LATEST_RELEASE_TAG=$(echo "$LATEST_RELEASE" | jq -r '.tag_name')
