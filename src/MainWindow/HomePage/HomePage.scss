@@ -5,6 +5,23 @@
   padding: 1.5rem;
   align-items: center;
   justify-content: center;
+  position: relative;
+
+  // Logo top-left, profile pill top-right (WebAssist rebrand)
+  #home-page-header {
+    position: absolute;
+    top: 32px;
+    left: 32px;
+    right: 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+
+  #a11y-logo {
+    width: 228px;
+    height: auto;
+  }
 
   #app-title {
     font-family: 'DM Serif Text';
@@ -15,7 +32,7 @@
 
   #home-page-main {
     flex-grow: 1;
-    margin: 5rem 0 3rem 0rem;
+    margin: 3rem 0 3rem 0rem;
     text-align: center;
   }
 
@@ -325,8 +342,9 @@
   }
 
   #footer-text {
-    font-size: 0.875rem;
-    font-family: 'Lato'; /* TODO: Check with design team */
+    font-size: 1rem;
+    font-family: 'PT Sans', sans-serif;
+    color: var(--a11y-black-90);
   }
 
   #about-ph-modal .card {

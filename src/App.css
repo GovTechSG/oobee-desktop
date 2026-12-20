@@ -1,7 +1,7 @@
 :root {
   --a11y-purple-50: #f8d6ff;
   --a11y-purple-70: #e5a6f2;
-  --a11y-purple-100-light: #9021a6; /* Primary Purple Light Mode */
+  --a11y-purple-100-light: #613a97; /* Primary Purple Light Mode */
   --a11y-purple-100-dark: #d54dff; /* Primary Purple Dark Mode */
   --a11y-purple-150: #642272;
   --a11y-purple-highlight: #c000e5;
@@ -213,7 +213,7 @@ a:hover {
   height: 4rem;
   margin: 0.5rem;
   border-radius: 50%;
-  border: 6px solid rgba(144, 33, 166, 0.5);
+  border: 6px solid rgba(97, 58, 151, 0.5);
   border-top-color: var(--a11y-purple-100-light);
   animation: loading-spinner 1.2s linear infinite;
 }

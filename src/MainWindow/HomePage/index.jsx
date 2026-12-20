@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import a11yLogo from '../../assets/logo-oobee-full-colour-FPA-110x40.svg'
+import webAssistLogo from '../../assets/logo-webassist-inline-subtitled.png'
 // import appIllustration from '../../assets/app-illustration.svg'
 import appIllustration from '../../assets/home-page-illustration.svg'
 import editIcon from '../../assets/edit-pencil-purple.svg'
@@ -371,7 +371,12 @@ const HomePage = ({ appVersionInfo, setCompletedScanId }) => {
   return (
     <>
       <div id="home-page">
-        <div>
+        <div id="home-page-header">
+          <img
+            id="a11y-logo"
+            src={webAssistLogo}
+            alt={t('home.logoAlt')}
+          />
           <button
             id="edit-user-details"
             onClick={() => setShowEditDataModal(true)}
@@ -382,11 +387,6 @@ const HomePage = ({ appVersionInfo, setCompletedScanId }) => {
           </button>
         </div>
         <div id="home-page-main">
-          <img
-            id="a11y-logo"
-            src={a11yLogo}
-            alt={t('home.logoAlt')}
-          />
           <h1 id="app-title">{t('home.appTitle')}</h1>
           <InitScanForm
             startScan={startScan}

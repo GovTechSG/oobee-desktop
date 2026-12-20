@@ -217,7 +217,7 @@ const validatePromptUpdateElements = async (launchWindow, t) => {
   
 const validateHomePageElements = async (mainWindow) => {
     await expect(mainWindow.locator('#home-page')).toBeVisible(); 
-    await expect(mainWindow.getByRole('img', { name: 'Logo of the GovTech Accessibility Enabling Team'})).toBeVisible();
+    await expect(mainWindow.getByRole('img', { name: 'WebAssist (formerly Oobee) logo'})).toBeVisible();
     await expect(mainWindow.getByRole('heading', {name: 'Accessibility Site Scanner'})).toBeVisible();
     await expect(mainWindow.getByText('Enter your URL to get started')).toBeVisible();
     await expect(mainWindow.locator('#url-input')).toBeVisible(); 
