@@ -2,9 +2,9 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  padding: 1.5rem;
+  padding: 248px 1.5rem 1.5rem; // heading + URL field start 248px from the top (Figma)
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   position: relative;
 
   // Logo top-left, profile pill top-right (WebAssist rebrand)
@@ -25,14 +25,14 @@
 
   #app-title {
     font-family: 'DM Serif Text';
-    margin: 2rem 0 1.5rem 0;
+    margin: 0 0 1.5rem 0;
     color: var(--a11y-black-100);
     font-weight: 400;
   }
 
   #home-page-main {
     flex-grow: 1;
-    margin: 3rem 0 3rem 0rem;
+    margin: 0 0 3rem 0rem;
     text-align: center;
   }
 
@@ -199,6 +199,13 @@
     text-align: center;
   }
 
+  #advanced-options-toggle-button button,
+  #advanced-options-toggle-button button:hover,
+  #advanced-options-toggle-button button:focus,
+  #advanced-options-toggle-button button:active {
+    color: var(--a11y-purple-100-light);
+  }
+
   #advanced-options-toggle-button button {
     margin-top: 1rem;
     border: 0;
@@ -339,6 +346,11 @@
     margin: auto;
     margin-bottom: 5vh;
     max-width: 95vw;
+  }
+
+  #footer-text button {
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
 
   #footer-text {
