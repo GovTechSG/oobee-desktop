@@ -57,7 +57,7 @@ const getExportDir = () => {
     } catch (error) {
         // No settings file yet: the app falls back to its default folder.
     }
-    return path.join(os.homedir(), 'Documents', 'Oobee');
+    return path.join(os.homedir(), 'Documents', 'WebAssist');
 };
 
 // Counts the issues of the newest scan that finished after `startedAtMs`.
@@ -254,7 +254,7 @@ const validateScanPageElements = async (mainWindow) => {
   
 const validateResultPageElements = async (mainWindow) => {
     await expect(mainWindow.getByRole('button', { name: 'View report' })).toBeVisible({timeout: 60000});
-    await expect(mainWindow.getByRole('link', { name: 'Back To Home' })).toBeVisible();
+    await expect(mainWindow.getByRole('link', { name: 'Back to Home' })).toBeVisible();
 }
 
 const commons = {

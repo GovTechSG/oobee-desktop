@@ -165,7 +165,7 @@
   "result.viewReport": "View report",
   "result.otherActions": "Other actions",
   "result.helpImprove": "Help us improve",
-  "result.backToHome": "Back To Home",
+  "result.backToHome": "Back to Home",
 
   "errorPage.browserTitle": "Unable to use browser to scan",
   "errorPage.browserDesc": "Please make sure Google Chrome or Microsoft Edge is installed. If it is already open, close it and try again.",
