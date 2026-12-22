@@ -21,6 +21,7 @@ const constants = require('./constants')
 const scanManager = require('./scanManager')
 const updateManager = require('./updateManager')
 const userDataManager = require('./userDataManager.js')
+const { setupAppMenu } = require('./appMenu')
 const { consoleLogger } = require('./logs')
 const { marked } = require('marked')
 marked.use({
@@ -146,6 +147,8 @@ function createMainWindow() {
 
 // TODO set ipcMain messages
 app.on('ready', async () => {
+  setupAppMenu()
+
   const userData = await userDataManager.readUserDataFromFile();
 
   Sentry.setUser({

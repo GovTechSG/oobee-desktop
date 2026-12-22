@@ -1,10 +1,10 @@
 :root {
-  --a11y-purple-50: #f8d6ff;
-  --a11y-purple-70: #e5a6f2;
-  --a11y-purple-100-light: #9021a6; /* Primary Purple Light Mode */
-  --a11y-purple-100-dark: #d54dff; /* Primary Purple Dark Mode */
-  --a11y-purple-150: #642272;
-  --a11y-purple-highlight: #c000e5;
+  --a11y-purple-50: #e4dcef; /* GT Purple Dark / 90 */
+  --a11y-purple-70: #d1c4e5; /* GT Purple Dark / 80 */
+  --a11y-purple-100-light: #613a97; /* Primary Purple Light Mode */
+  --a11y-purple-100-dark: #baa6d8; /* Primary Purple Dark Mode */
+  --a11y-purple-150: #462b6e; /* GT Purple Dark / 30 */
+  --a11y-purple-highlight: #7b54b3; /* GT Purple Dark / 50 */
 
   /* Accents - RGBY */
   --coral-red-50: #ffb7a6;
@@ -213,7 +213,7 @@ a:hover {
   height: 4rem;
   margin: 0.5rem;
   border-radius: 50%;
-  border: 6px solid rgba(144, 33, 166, 0.5);
+  border: 6px solid rgba(97, 58, 151, 0.5);
   border-top-color: var(--a11y-purple-100-light);
   animation: loading-spinner 1.2s linear infinite;
 }
@@ -702,8 +702,8 @@ hr {
 }
 
 .alert-primary {
-  background-color: #f7f6fe;
-  border-color: var(--a11y-purple-100-light);
+  background-color: #f1ecf7; /* GT Purple Dark / 95 */
+  border-color: #7d52b5;
 }
 
 /* @import url("https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&family=Roboto:ital,wght@0,100;1,100&display=swap");
