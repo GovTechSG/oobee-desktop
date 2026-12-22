@@ -8,11 +8,13 @@ const {
   session,
   dialog,
   powerMonitor,
+  Menu,
 } = require('electron')
 // Must load before any module registers ipcMain handlers.
 const { openExternalIfWeb } = require('./windowGuard')
 const Sentry = require('@sentry/electron/main')
 const localeManager = require('./localeManager')
+const { applyNativeBranding } = require('./nativeBranding')
 const os = require('os')
 const axios = require('axios')
 const https = require('https')
@@ -127,6 +129,7 @@ function createLaunchWindow() {
     },
   })
 
+  applyNativeBranding({ app, Menu }, localeManager.getUiLanguage())
   launchWindow.loadFile(constants.indexPath)
 }
 

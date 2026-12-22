@@ -1,4 +1,8 @@
 {
+  "nativeMenu.about": "WebAssist Desktop について",
+  "nativeMenu.hide": "WebAssist Desktop を隠す",
+  "nativeMenu.quit": "WebAssist Desktop を終了",
+
   "common.back": "戻る",
   "common.next": "次へ",
   "common.close": "閉じる",

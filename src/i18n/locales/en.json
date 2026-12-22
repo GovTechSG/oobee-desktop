@@ -1,4 +1,8 @@
 {
+  "nativeMenu.about": "About WebAssist Desktop",
+  "nativeMenu.hide": "Hide WebAssist Desktop",
+  "nativeMenu.quit": "Quit WebAssist Desktop",
+
   "common.back": "Back",
   "common.next": "Next",
   "common.close": "Close",
