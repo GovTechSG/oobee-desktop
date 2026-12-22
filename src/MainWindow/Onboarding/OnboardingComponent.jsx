@@ -161,7 +161,6 @@ const OnboardingComponent = ({ setDataExistStatus }) => {
             <h3 className="modal-title fade-in-left">{t('onboarding.step4Title')}</h3>
             <DownloadFolderDropdown
               isOnboarding={true}
-      modalSizeClass="modal-dialog-centered"
             ></DownloadFolderDropdown>
             <p className="modal-desc fade-in-left">{t('onboarding.step4Desc')}</p>
             <PageIndicator page={4}></PageIndicator>
@@ -248,6 +247,7 @@ const OnboardingComponent = ({ setDataExistStatus }) => {
       showModal={true}
       showHeader={false}
       isOnboarding={true}
+      modalSizeClass="modal-dialog-centered"
       modalBody={renderOnboardingBody()}
       modalFooter={renderOnboardingFooter()}
       key={step}
