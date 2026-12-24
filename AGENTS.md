@@ -242,7 +242,7 @@ spawn('open', ['-n', execPath], {
 ### macOS Privilege Check Output
 ```
 ✓ parent directory is writable: /Users/user/Downloads
-✓ app bundle is writable: /Users/user/Downloads/Oobee.app
+✓ app bundle is writable: /Users/user/Downloads/WebAssist.app
 Installing update without elevation (directory is writable)
 ```
 

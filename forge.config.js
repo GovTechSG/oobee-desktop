@@ -5,6 +5,9 @@ const crypto = require("crypto");
 const { FusesPlugin } = require("@electron-forge/plugin-fuses");
 const { FuseV1Options, FuseVersion } = require("@electron/fuses");
 
+const MAC_APP_NAME = "WebAssist";
+const MAC_BUNDLE_ID = "com.electron.oobee";
+
 // Written (and verified) by scripts/fetch-backend-mac.sh.
 const macBackendZip = path.join(__dirname, ".backend", "oobee-portable-mac.zip");
 
@@ -68,6 +71,16 @@ module.exports = {
       '^/\\.backend($|/)'
     ],
     ...(os.platform() === 'darwin' && {
+      // macOS bundle is WebAssist.app (Finder, Dock, menu bar, Cmd-Tab). package.json
+      // `productName` stays "Oobee", so app.getName() and the data folders
+      // (~/Library/Application Support/Oobee, the backend) do not move. The bundle ID
+      // is pinned to the value the Oobee.app builds had: otherwise it would follow the
+      // new name, and macOS would treat the update as a different app.
+      // No spaces: the updater only accepts `macAppName` values matching ASSET_APP_RE.
+      // Windows keeps the Oobee name: image.yml, a11y_for_windows.iss and
+      // installer.ps1 expect Oobee-win32-x64.
+      name: MAC_APP_NAME,
+      appBundleId: MAC_BUNDLE_ID,
       extraResource: [macBackendZip],
       afterCopyExtraResources: [verifyStagedMacBackend],
     })
