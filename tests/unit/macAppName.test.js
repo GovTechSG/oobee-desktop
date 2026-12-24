@@ -1,4 +1,4 @@
-// macOS bundle name and bundle ID. No Electron needed:
+// Packaged app name (WebAssist.app / WebAssist.exe) and macOS bundle ID. No Electron needed:
 //   node --test tests/unit/*.test.*
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -12,7 +12,8 @@ const updaterSrc = fs.readFileSync(path.join(root, 'public/electron/updateManage
 const pkg = require(path.join(root, 'package.json'))
 
 test('macOS bundle is WebAssist.app with the Oobee bundle ID kept', () => {
-  assert.match(forgeSrc, /const MAC_APP_NAME = "WebAssist";/)
+  assert.match(forgeSrc, /const APP_NAME = "WebAssist";/)
+  assert.match(forgeSrc, /^\s+name: APP_NAME,$/m)
   // Changing the bundle ID makes macOS treat the update as a different app.
   assert.match(forgeSrc, /const MAC_BUNDLE_ID = "com\.electron\.oobee";/)
 })
@@ -27,4 +28,21 @@ test('catalog macAppName passes the updater allowlist', () => {
   for (const name of ['WebAssist.app', 'Oobee.app']) assert.ok(assetAppRe.test(name), name)
   assert.match(catalogSrc, /MAC_APP_NAME="WebAssist\.app"/)
   assert.match(catalogSrc, /\\"macAppName\\": \\"\$MAC_APP_NAME\\"/)
+})
+
+test('Windows installer ships WebAssist.exe and removes the Oobee shortcuts', () => {
+  const iss = fs.readFileSync(path.join(root, 'a11y_for_windows.iss'), 'utf8')
+  const imageYml = fs.readFileSync(path.join(root, '.github/workflows/image.yml'), 'utf8')
+  assert.match(imageYml, /out\\WebAssist-win32-x64/)
+  assert.match(iss, /^Source: "WebAssist-win32-x64\\\*"/m)
+  const icons = iss.match(/^Name: "\{auto(programs|desktop)\}.*$/gm)
+  assert.equal(icons.length, 2)
+  for (const line of icons) assert.match(line, /\\Oobee Frontend\\WebAssist\.exe"$/)
+  for (const old of ['Oobee Desktop.lnk', 'Oobee Desktop (User).lnk']) {
+    assert.ok(iss.includes(`{autoprograms}\\${old}`), old)
+    assert.ok(iss.includes(`{autodesktop}\\${old}`), old)
+  }
+  // Install folders keep the Oobee names; the app finds its backend through them.
+  assert.match(iss, /DestDir: "\\\\\?\\\{app\}\\Oobee Frontend"/)
+  assert.match(iss, /\{userappdata\}\\Oobee Desktop/)
 })
