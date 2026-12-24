@@ -75,6 +75,21 @@ jobs:
         PREVIOUS_ANNOUNCEMENT=$(jq -r '.alwaysShowAnnouncement // ""' docs/latest-release.json 2>/dev/null || echo "")
         ANNOUNCEMENT_JSON=$(printf '%s' "$PREVIOUS_ANNOUNCEMENT" | jq -R -s -r @json)
 
+        # The macOS bundle is WebAssist.app from MAC_RENAME_VERSION on (Oobee.app before).
+        # `macAppName` is one value for both channels, so it follows the stable release
+        # (the version most clients install). Clients check this name inside the zip.
+        # On a mismatch, 0.11.17 and later stop before touching the installed app, but
+        # 0.11.7 to 0.11.15 install the update and then report a failure without
+        # relaunching. So ship the first WebAssist.app build as a stable release, not
+        # as a pre-release.
+        MAC_RENAME_VERSION="0.11.28"
+        if [ "$(printf '%s\n%s\n' "$MAC_RENAME_VERSION" "${LATEST_RELEASE_TAG#v}" | sort -V | head -1)" = "$MAC_RENAME_VERSION" ]; then
+          MAC_APP_NAME="WebAssist.app"
+        else
+          MAC_APP_NAME="Oobee.app"
+        fi
+        echo "macAppName for $LATEST_RELEASE_TAG: $MAC_APP_NAME"
+
         # Create the JSON file in the 'docs' folder.
         # `releaseInfo` is the canonical URL of this JSON file. The updater
         # re-fetches from this URL if it differs from where the client bootstrapped,
@@ -84,7 +99,7 @@ jobs:
         echo "{
           \"releaseInfo\": \"https://govtechsg.github.io/oobee-desktop/latest-release.json\",
           \"baseUrl\": \"https://github.com/GovTechSG/oobee-desktop\",
-          \"macAppName\": \"Oobee.app\",
+          \"macAppName\": \"$MAC_APP_NAME\",
           \"macZipName\": \"oobee-desktop-macos.zip\",
           \"windowsZipName\": \"oobee-desktop-windows.zip\",
           \"windowsInstallerName\": \"Oobee-setup.exe\",

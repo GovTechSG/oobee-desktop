@@ -7,7 +7,7 @@ const { execSync } = require("child_process");
 const appPath = (() => {
   if (os.platform() === "win32") {
     try {
-      // Installed builds run "<install>\Oobee Frontend\Oobee.exe", so derive the
+      // Installed builds run "<install>\Oobee Frontend\WebAssist.exe", so derive the
       // root from the exe, never the launch cwd (which a caller can point at a
       // folder holding a planted "Oobee Backend"). Unpackaged dev/smoke-test runs
       // have no install and use the checkout's parent folder instead.

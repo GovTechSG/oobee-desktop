@@ -80,7 +80,7 @@ jobs:
       - name: Move build to root
         shell: pwsh
         run: |
-          Move-Item  "${{github.workspace}}\out\Oobee-win32-x64" -Destination "${{github.workspace}}\Oobee-win32-x64" -Force
+          Move-Item  "${{github.workspace}}\out\WebAssist-win32-x64" -Destination "${{github.workspace}}\WebAssist-win32-x64" -Force
       
       - name: Download Oobee Backend
         shell: pwsh

@@ -74,7 +74,7 @@ You can stop the **scan summary** (name, email, scanned website and issue counts
 
 ```shell
 # macOS (Terminal)
-OOBEE_DISABLE_TELEMETRY=1 open -a "Oobee Desktop"
+OOBEE_DISABLE_TELEMETRY=1 open -a WebAssist
 ```
 
 ```powershell
