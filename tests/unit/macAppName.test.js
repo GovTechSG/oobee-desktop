@@ -46,3 +46,23 @@ test('Windows installer ships WebAssist.exe and removes the Oobee shortcuts', ()
   assert.match(iss, /DestDir: "\\\\\?\\\{app\}\\Oobee Frontend"/)
   assert.match(iss, /\{userappdata\}\\Oobee Desktop/)
 })
+
+test('release assets are WebAssist-named and the catalog advertises them', () => {
+  const imageYml = fs.readFileSync(path.join(root, '.github/workflows/image.yml'), 'utf8')
+  assert.match(imageYml, /setup\\WebAssist-setup\.exe/)
+  for (const asset of ['webassist-desktop-windows.zip', 'webassist-desktop-macos.zip']) {
+    assert.ok(imageYml.includes(asset), asset)
+  }
+  assert.doesNotMatch(imageYml, /oobee-desktop-(windows|macos)|Oobee-setup\.exe/)
+  for (const line of [
+    'MAC_ZIP_NAME="webassist-desktop-macos.zip"',
+    'WINDOWS_ZIP_NAME="webassist-desktop-windows.zip"',
+    'WINDOWS_INSTALLER_NAME="WebAssist-setup.exe"',
+    // Pre-rename releases keep their Oobee asset names.
+    'MAC_ZIP_NAME="oobee-desktop-macos.zip"',
+    'WINDOWS_INSTALLER_NAME="Oobee-setup.exe"',
+  ]) assert.ok(catalogSrc.includes(line), line)
+  assert.match(catalogSrc, /\\"macZipName\\": \\"\$MAC_ZIP_NAME\\"/)
+  assert.match(catalogSrc, /\\"windowsZipName\\": \\"\$WINDOWS_ZIP_NAME\\"/)
+  assert.match(catalogSrc, /\\"windowsInstallerName\\": \\"\$WINDOWS_INSTALLER_NAME\\"/)
+})

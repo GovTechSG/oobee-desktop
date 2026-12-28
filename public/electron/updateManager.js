@@ -365,8 +365,8 @@ const downloadAndUnzipFrontendWindows = async (tag, baseUrl = undefined, windows
   const safeBaseUrl = validateBaseUrl(baseUrl) || "https://github.com/GovTechSG/oobee-desktop";
   // Remote asset name from latest-release.json — lets a future release rename
   // the zip (e.g. new repo with a different asset naming scheme).
-  const remoteZipName = validateAssetName(windowsZipName, ASSET_ZIP_RE, "windowsZipName") || "oobee-desktop-windows.zip";
-  const installerName = validateAssetName(windowsInstallerName, ASSET_EXE_RE, "windowsInstallerName") || "Oobee-setup.exe";
+  const remoteZipName = validateAssetName(windowsZipName, ASSET_ZIP_RE, "windowsZipName") || "webassist-desktop-windows.zip";
+  const installerName = validateAssetName(windowsInstallerName, ASSET_EXE_RE, "windowsInstallerName") || "WebAssist-setup.exe";
 
   const downloadUrl = `${safeBaseUrl}/releases/download/${safeTag}/${remoteZipName}`;
 
@@ -455,7 +455,7 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   const safeBaseUrl = validateBaseUrl(baseUrl) || "https://github.com/GovTechSG/oobee-desktop";
   // Remote asset name from latest-release.json so a future release can rename
   // the zip asset (e.g. when moving to a new repo with different naming).
-  const remoteZipName = validateAssetName(macZipName, ASSET_ZIP_RE, "macZipName") || "oobee-desktop-macos.zip";
+  const remoteZipName = validateAssetName(macZipName, ASSET_ZIP_RE, "macZipName") || "webassist-desktop-macos.zip";
   const downloadUrl = `${safeBaseUrl}/releases/download/${safeTag}/${remoteZipName}`;
 
   const parentDir = path.join(macOSExecutablePath, "..");
@@ -463,7 +463,7 @@ const downloadAndUnzipFrontendMac = async (tag, baseUrl = undefined, macAppName 
   // Path of the freshly-extracted .app. `macAppName` comes from latest-release.json
   // so a future release can rename the bundle (e.g. "Oobee Scanner.app") without a
   // client rebuild — the zip's top-level directory just has to match this name.
-  const newAppName = validateAssetName(macAppName, ASSET_APP_RE, "macAppName") || "Oobee.app";
+  const newAppName = validateAssetName(macAppName, ASSET_APP_RE, "macAppName") || "WebAssist.app";
   const newAppPath = path.join(parentDir, newAppName);
 
   // `curl -fL`: `-f` makes curl exit non-zero on HTTP 4xx/5xx instead of writing
@@ -688,7 +688,7 @@ const run = async (updaterEventEmitter, latestRelease, latestPreRelease, options
         consoleLogger.info("downloading frontend");
         // Capture the resolved installer path so we launch the correct exe even
         // when `windowsInstallerName` in latest-release.json overrides the
-        // hardcoded `Oobee-setup.exe` default.
+        // hardcoded `WebAssist-setup.exe` default.
         const resolvedInstallerPath = await downloadAndUnzipFrontendWindows(
           toUpdateFrontendVer,
           baseUrl,
