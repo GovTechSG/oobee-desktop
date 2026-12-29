@@ -2,6 +2,7 @@ const os = require("os");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { execFileSync } = require("child_process");
 const { FusesPlugin } = require("@electron-forge/plugin-fuses");
 const { FuseV1Options, FuseVersion } = require("@electron/fuses");
 
@@ -41,25 +42,18 @@ module.exports = {
     osxUniversal: { // config options for `@electron/universal`
       x64ArchFiles: "*" // replace with any relevant glob pattern
     },
-    ...(process.env.APPLE_ID
-      ? {
-          osxSign: {
-            hardenedRuntime: true,
-            'gatekeeper-assess': false,
-          },
-          osxNotarize: {
-            tool: 'notarytool',
-            appleId: process.env.APPLE_ID,
-            appleIdPassword: process.env.APPLE_PASSWORD,
-            teamId: process.env.APPLE_TEAM_ID
-          }
-        }
-      : os.platform() === 'darwin' && {
-          // Local builds: ad-hoc sign every slice. On Apple Silicon only the
-          // arm64 app is signed by default, so the x64 and arm64 bundles differ
-          // (_CodeSignature/CodeResources) and the universal merge fails.
-          osxSign: { identity: '-' },
-        }),
+    ...(process.env.APPLE_ID && {
+      osxSign: {
+        hardenedRuntime: true,
+        'gatekeeper-assess': false,
+      }, 
+      osxNotarize: {
+        tool: 'notarytool',
+        appleId: process.env.APPLE_ID,
+        appleIdPassword: process.env.APPLE_PASSWORD,
+        teamId: process.env.APPLE_TEAM_ID
+      }
+    }),
     ignore: [
       'nodejs-mac-arm64',
       'nodejs-mac-x64',
@@ -91,8 +85,26 @@ module.exports = {
       [FuseV1Options.RunAsNode]: false,
       [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
       [FuseV1Options.EnableNodeCliInspectArguments]: false,
+      // The plugin otherwise re-signs only the arm64 slice (when there is no osxSign), which
+      // adds _CodeSignature files that the x64 slice lacks and breaks the universal merge.
+      // Signing is handled once on the final app: osxSign (APPLE_ID) or the postPackage hook.
+      resetAdHocDarwinSignature: false,
     }),
   ],
+  hooks: {
+    // No Apple credentials (local builds): ad-hoc sign the finished app. Apple Silicon kills
+    // unsigned arm64 code at launch. An ad-hoc build only runs on the machine that built it
+    // (no Developer ID, not notarized, so Gatekeeper blocks it elsewhere). Release builds set
+    // APPLE_ID and are signed and notarized through osxSign above.
+    postPackage: async (_forgeConfig, { platform, outputPaths }) => {
+      if (platform !== "darwin" || process.env.APPLE_ID) return;
+      for (const dir of outputPaths) {
+        for (const name of fs.readdirSync(dir).filter((n) => n.endsWith(".app"))) {
+          execFileSync("codesign", ["--force", "--deep", "--sign", "-", path.join(dir, name)], { stdio: "inherit" });
+        }
+      }
+    },
+  },
   makers: [
     {
       name: '@electron-forge/maker-zip',
