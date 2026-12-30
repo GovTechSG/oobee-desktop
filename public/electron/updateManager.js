@@ -318,7 +318,8 @@ const shq = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
 const unzipBackendAndCleanUp = async (zipPath) => {
   let unzipCommand = `rm -rf ${shq(backendPath)} && mkdir -p ${shq(backendPath)} && tar -xf ${shq(zipPath)} -C ${shq(backendPath)} &&
     cd ${shq(backendPath)} &&
-    './a11y_shell.sh' echo "Initialise"
+    if [ -f ./a11y_shell.sh ]; then S=./a11y_shell.sh; else S=./oobee_shell.sh; fi &&
+    "$S" echo "Initialise"
     `;
 
   return execCommand(unzipCommand);
