@@ -191,7 +191,10 @@
   #url-error-message {
     text-align: left;
     margin-left: 1.5rem;
-    width: 100%;
+    // Same width as the URL bar (600px) so a long message wraps instead of
+    // stretching the form and pushing the URL bar to the left.
+    width: calc(600px - 1.5rem);
+    max-width: calc(100% - 1.5rem);
     display: block;
   }
 
