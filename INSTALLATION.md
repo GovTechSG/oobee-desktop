@@ -23,12 +23,12 @@ To install the **user-friendly desktop application** for Oobee, you may continue
 
 ### Download Oobee (Windows)
 
-* Download [oobee-desktop-windows.zip](https://github.com/GovTechSG/oobee-desktop/releases/latest/download/oobee-desktop-windows.zip)
+* Download [webassist-desktop-windows.zip](https://github.com/GovTechSG/oobee-desktop/releases/latest/download/webassist-desktop-windows.zip)
 * Double-click the downloaded zip file. Extract the contents of the zip file with a right-click and choosing “Extract All” in the context menu.
 
 ### Run Oobee (Windows)
 
-* Double-click the extracted Oobee-setup.exe file.
+* Double-click the extracted WebAssist-setup.exe file.
 * If you see "Windows protected your PC" prompt as shown below, click "More info" and "Run anyway".
     
     <img width="787" alt="Windows protected your PC prompt" src="https://github.com/GovTechSG/oobee-desktop/assets/2021525/6ec34301-26ce-41a5-9648-53d36e9198af">
@@ -50,10 +50,10 @@ To install the **user-friendly desktop application** for Oobee, you may continue
 
 ### Download Oobee (MacOS)
 
-* Download [oobee-desktop-macos.zip](https://github.com/GovTechSG/oobee-desktop/releases/latest/download/oobee-desktop-macos.zip).
+* Download [webassist-desktop-macos.zip](https://github.com/GovTechSG/oobee-desktop/releases/latest/download/webassist-desktop-macos.zip).
 * If Oobee app does not appear in your Downloads folder, double-click the Oobee file.
 
-> Tip: To extract files in Mac, double-click on `oobee-desktop-macos.zip` file, which is usually saved to your Downloads folder. A new app `Oobee` with the Oobee icon will appear.  Drag or move `Oobee` app to your Applications folder for easy access.
+> Tip: To extract files in Mac, double-click on `webassist-desktop-macos.zip` file, which is usually saved to your Downloads folder. A new app `WebAssist` with the WebAssist icon will appear.  Drag or move `WebAssist` app to your Applications folder for easy access.
 
 ### Run Oobee (MacOS)
 

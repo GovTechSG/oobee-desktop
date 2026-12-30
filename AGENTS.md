@@ -156,8 +156,8 @@ This document defines the update mechanism behavior in:
 
 1. **PowerShell Check**: Verifies PowerShell is available (line 321)
 2. **Download**: Uses PowerShell `System.Net.WebClient` to download installer package
-3. **Extract**: Uses `Expand-Archive` to unzip to `%APPDATA%\Oobee\oobee-desktop-windows\`
-4. **Launch Installer**: Spawns `Oobee-setup.exe` as detached process
+3. **Extract**: Uses `Expand-Archive` to unzip to `%APPDATA%\Oobee\oobee-desktop-windows\` (local path; the release asset is `webassist-desktop-windows.zip`)
+4. **Launch Installer**: Spawns the installer named by `windowsInstallerName` (`WebAssist-setup.exe`) as a detached process
 5. **Exit**: App exits, installer handles replacement
 
 **Key Points:**
@@ -242,7 +242,7 @@ spawn('open', ['-n', execPath], {
 ### macOS Privilege Check Output
 ```
 ✓ parent directory is writable: /Users/user/Downloads
-✓ app bundle is writable: /Users/user/Downloads/Oobee.app
+✓ app bundle is writable: /Users/user/Downloads/WebAssist.app
 Installing update without elevation (directory is writable)
 ```
 

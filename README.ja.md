@@ -45,7 +45,7 @@ npm run make-mac
 ```
 
 リポジトリの _out_ フォルダー内にフォルダーが作成されます。
-../out に作成されたフォルダー内の `Oobee.app` を実行してください。
+../out に作成されたフォルダー内の `WebAssist.app` を実行してください。アプリのデータフォルダーは引き続き `~/Library/Application Support/Oobee` です。
 
 ##### Windows の場合
 
@@ -57,7 +57,7 @@ npm run make-win
 ```
 
 ##### Mac / Windows でビルドしたアプリに関する補足
-- `npm run make-mac` でビルドした Mac 版アプリには、Oobee バックエンドの zip が同梱されます。Oobee.app を実行すると「セットアップ中」画面で、同梱の `oobee-portable-mac.zip` のバージョンと展開済みのバージョンを確認し、一致しない場合は `Oobee.app/Contents/oobee-portable-mac.zip` を `~/Library/Application Support/Oobee/Oobee Backend` に展開します。
+- `npm run make-mac` でビルドした Mac 版アプリには、Oobee バックエンドの zip が同梱されます。WebAssist.app を実行すると「セットアップ中」画面で、同梱の `oobee-portable-mac.zip` のバージョンと展開済みのバージョンを確認し、一致しない場合は `WebAssist.app/Contents/Resources/oobee-portable-mac.zip` を `~/Library/Application Support/Oobee/Oobee Backend` に展開します。
 - Windows 版の開発アプリには Oobee バックエンドが含まれません。Oobee (CLI) Portable が `C:\Program Files\Oobee Desktop\Oobee Backend` または `%APPDATA%\Oobee Desktop\Oobee Backend` に展開済みであることを前提としています。
 - Windows のインストーラー（exe）は InnoSetup を使用してビルドされます（GitHub Actions による自動ビルドパイプライン）。
 

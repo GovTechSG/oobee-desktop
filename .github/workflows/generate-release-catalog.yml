@@ -41,9 +41,23 @@ jobs:
           exit 1
         fi
 
-        # Never advertise a release whose assets or SHA-256 sidecars are missing
+        # From MAC_RENAME_VERSION on, releases are WebAssist-named: WebAssist.app inside
+        # webassist-desktop-macos.zip, and WebAssist-setup.exe inside
+        # webassist-desktop-windows.zip. Earlier releases keep their Oobee names.
+        MAC_RENAME_VERSION="0.11.28"
+        is_webassist_release() {
+          [ "$(printf '%s\n%s\n' "$MAC_RENAME_VERSION" "${1#v}" | sort -V | head -1)" = "$MAC_RENAME_VERSION" ]
+        }
+
+        # Never advertise a release whose assets or SHA-256 sidecars are missing.
+        # Each release is checked against the asset names it was published with.
         verify_assets() {
-          for a in oobee-desktop-macos.zip oobee-desktop-windows.zip; do
+          if is_webassist_release "$(echo "$1" | jq -r '.tag_name')"; then
+            assets="webassist-desktop-macos.zip webassist-desktop-windows.zip"
+          else
+            assets="oobee-desktop-macos.zip oobee-desktop-windows.zip"
+          fi
+          for a in $assets; do
             if ! echo "$1" | jq -e --arg a "$a" '[.assets[].name] | (index($a) != null) and (index($a + ".sha256") != null)' >/dev/null; then
               echo "Release $(echo "$1" | jq -r '.tag_name') is missing $a or $a.sha256; not updating catalog." >&2
               exit 1
@@ -75,6 +89,26 @@ jobs:
         PREVIOUS_ANNOUNCEMENT=$(jq -r '.alwaysShowAnnouncement // ""' docs/latest-release.json 2>/dev/null || echo "")
         ANNOUNCEMENT_JSON=$(printf '%s' "$PREVIOUS_ANNOUNCEMENT" | jq -R -s -r @json)
 
+        # The asset names are one set for both channels, so they follow the stable
+        # release (the version most clients install). Clients build the download URL
+        # from the zip names and check the app / installer name inside the zip.
+        # On a mismatch, 0.11.17 and later stop before touching the installed app, but
+        # 0.11.7 to 0.11.15 install the update and then report a failure without
+        # relaunching. So ship the first WebAssist build as a stable release, not
+        # as a pre-release.
+        if is_webassist_release "$LATEST_RELEASE_TAG"; then
+          MAC_APP_NAME="WebAssist.app"
+          MAC_ZIP_NAME="webassist-desktop-macos.zip"
+          WINDOWS_ZIP_NAME="webassist-desktop-windows.zip"
+          WINDOWS_INSTALLER_NAME="WebAssist-setup.exe"
+        else
+          MAC_APP_NAME="Oobee.app"
+          MAC_ZIP_NAME="oobee-desktop-macos.zip"
+          WINDOWS_ZIP_NAME="oobee-desktop-windows.zip"
+          WINDOWS_INSTALLER_NAME="Oobee-setup.exe"
+        fi
+        echo "Asset names for $LATEST_RELEASE_TAG: $MAC_APP_NAME $MAC_ZIP_NAME $WINDOWS_ZIP_NAME $WINDOWS_INSTALLER_NAME"
+
         # Create the JSON file in the 'docs' folder.
         # `releaseInfo` is the canonical URL of this JSON file. The updater
         # re-fetches from this URL if it differs from where the client bootstrapped,
@@ -84,10 +118,10 @@ jobs:
         echo "{
           \"releaseInfo\": \"https://govtechsg.github.io/oobee-desktop/latest-release.json\",
           \"baseUrl\": \"https://github.com/GovTechSG/oobee-desktop\",
-          \"macAppName\": \"Oobee.app\",
-          \"macZipName\": \"oobee-desktop-macos.zip\",
-          \"windowsZipName\": \"oobee-desktop-windows.zip\",
-          \"windowsInstallerName\": \"Oobee-setup.exe\",
+          \"macAppName\": \"$MAC_APP_NAME\",
+          \"macZipName\": \"$MAC_ZIP_NAME\",
+          \"windowsZipName\": \"$WINDOWS_ZIP_NAME\",
+          \"windowsInstallerName\": \"$WINDOWS_INSTALLER_NAME\",
           \"alwaysShowAnnouncement\": $ANNOUNCEMENT_JSON,
           \"latestRelease\": \"$LATEST_RELEASE_TAG\",
           \"latestPreRelease\": \"$LATEST_PRE_RELEASE_TAG\",

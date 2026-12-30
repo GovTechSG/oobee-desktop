@@ -80,7 +80,7 @@ jobs:
       - name: Move build to root
         shell: pwsh
         run: |
-          Move-Item  "${{github.workspace}}\out\Oobee-win32-x64" -Destination "${{github.workspace}}\Oobee-win32-x64" -Force
+          Move-Item  "${{github.workspace}}\out\WebAssist-win32-x64" -Destination "${{github.workspace}}\WebAssist-win32-x64" -Force
       
       - name: Download Oobee Backend
         shell: pwsh
@@ -128,27 +128,27 @@ jobs:
       - name: Move compiled installer to Workspace
         run: |
           New-Item -Path setup -ItemType Directory
-          Move-Item -Path mysetup.exe -Destination setup\Oobee-setup.exe
+          Move-Item -Path mysetup.exe -Destination setup\WebAssist-setup.exe
         working-directory: ${{github.workspace}}
 
       - name: Zip Setup file (Windows)
         shell: pwsh
-        run: Compress-Archive -Path ${{github.workspace}}/setup/* -DestinationPath oobee-desktop-windows.zip
+        run: Compress-Archive -Path ${{github.workspace}}/setup/* -DestinationPath webassist-desktop-windows.zip
         working-directory: ${{github.workspace}}
         
       - name: Compute SHA256 hash for Windows
         shell: pwsh
         run: |
-          $hash = (Get-FileHash -Algorithm SHA256 oobee-desktop-windows.zip).Hash
-          [System.IO.File]::WriteAllText("oobee-desktop-windows.zip.sha256", $hash)
+          $hash = (Get-FileHash -Algorithm SHA256 webassist-desktop-windows.zip).Hash
+          [System.IO.File]::WriteAllText("webassist-desktop-windows.zip.sha256", $hash)
       
       - name: Upload Oobee Windows setup artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: oobee-desktop-windows
+          name: webassist-desktop-windows
           path: |
-            oobee-desktop-windows.zip
-            oobee-desktop-windows.zip.sha256
+            webassist-desktop-windows.zip
+            webassist-desktop-windows.zip.sha256
 
   mac-install-purple:
     needs: release-tests
@@ -291,21 +291,21 @@ jobs:
         
       - name: Move and rename universal binary zip (Mac)
         run: |
-          mv *.zip "${{github.workspace}}/oobee-desktop-macos.zip"
+          mv *.zip "${{github.workspace}}/webassist-desktop-macos.zip"
         working-directory: ${{github.workspace}}/out/make/zip/darwin/universal
         
       - name: Compute SHA256 hash for Mac
         run: |
-          hash=$(shasum -a 256 oobee-desktop-macos.zip | awk '{ print $1 }')
-          printf "%s" "$hash" > oobee-desktop-macos.zip.sha256
+          hash=$(shasum -a 256 webassist-desktop-macos.zip | awk '{ print $1 }')
+          printf "%s" "$hash" > webassist-desktop-macos.zip.sha256
       
       - name: Upload Mac artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: oobee-desktop-macos
+          name: webassist-desktop-macos
           path: |
-            oobee-desktop-macos.zip
-            oobee-desktop-macos.zip.sha256
+            webassist-desktop-macos.zip
+            webassist-desktop-macos.zip.sha256
 
   release:
     needs: [windows-install-purple, mac-install-purple]
@@ -318,13 +318,13 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: oobee-desktop-*
+          pattern: webassist-desktop-*
           merge-multiple: true
 
       - name: Check artifacts against their SHA-256 sidecars
         run: |
           set -euo pipefail
-          for f in oobee-desktop-windows.zip oobee-desktop-macos.zip; do
+          for f in webassist-desktop-windows.zip webassist-desktop-macos.zip; do
             expected=$(tr -d '[:space:]' < "$f.sha256" | tr 'A-F' 'a-f')
             actual=$(sha256sum "$f" | cut -d' ' -f1)
             [ "$actual" = "$expected" ] || { echo "SHA-256 mismatch for $f" >&2; exit 1; }
@@ -334,7 +334,7 @@ jobs:
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1 / v0.1.15
         with:
           files: |
-            oobee-desktop-windows.zip
-            oobee-desktop-windows.zip.sha256
-            oobee-desktop-macos.zip
-            oobee-desktop-macos.zip.sha256
+            webassist-desktop-windows.zip
+            webassist-desktop-windows.zip.sha256
+            webassist-desktop-macos.zip
+            webassist-desktop-macos.zip.sha256
