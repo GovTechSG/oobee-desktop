@@ -104,7 +104,9 @@
 
   #other-actions a {
     display: flex;
-    text-decoration: none;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
   }
 
   #other-actions img {

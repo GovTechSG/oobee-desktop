@@ -102,7 +102,9 @@ const appVersion = require(path.join(
 
 const preloadPath = path.join(__dirname, "preload.js");
 
-const defaultExportDir = path.join(os.homedir(), "Documents", "Oobee");
+// New installs save reports to Documents/WebAssist. Existing users keep the
+// exportDir already saved in their user data, so their reports stay where they are.
+const defaultExportDir = path.join(os.homedir(), "Documents", "WebAssist");
 
 const indexPath = path.join(__dirname, "..", "..", "build", "index.html");
 

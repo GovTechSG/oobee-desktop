@@ -57,7 +57,7 @@ const getExportDir = () => {
     } catch (error) {
         // No settings file yet: the app falls back to its default folder.
     }
-    return path.join(os.homedir(), 'Documents', 'Oobee');
+    return path.join(os.homedir(), 'Documents', 'WebAssist');
 };
 
 // Counts the issues of the newest scan that finished after `startedAtMs`.
@@ -217,7 +217,7 @@ const validatePromptUpdateElements = async (launchWindow, t) => {
   
 const validateHomePageElements = async (mainWindow) => {
     await expect(mainWindow.locator('#home-page')).toBeVisible(); 
-    await expect(mainWindow.getByRole('img', { name: 'Logo of the GovTech Accessibility Enabling Team'})).toBeVisible();
+    await expect(mainWindow.getByRole('img', { name: 'WebAssist (formerly Oobee) logo'})).toBeVisible();
     await expect(mainWindow.getByRole('heading', {name: 'Accessibility Site Scanner'})).toBeVisible();
     await expect(mainWindow.getByText('Enter your URL to get started')).toBeVisible();
     await expect(mainWindow.locator('#url-input')).toBeVisible(); 
@@ -254,7 +254,7 @@ const validateScanPageElements = async (mainWindow) => {
   
 const validateResultPageElements = async (mainWindow) => {
     await expect(mainWindow.getByRole('button', { name: 'View report' })).toBeVisible({timeout: 60000});
-    await expect(mainWindow.getByRole('link', { name: 'Back To Home' })).toBeVisible();
+    await expect(mainWindow.getByRole('link', { name: 'Back to Home' })).toBeVisible();
 }
 
 const commons = {

@@ -247,6 +247,7 @@ const OnboardingComponent = ({ setDataExistStatus }) => {
       showModal={true}
       showHeader={false}
       isOnboarding={true}
+      modalSizeClass="modal-dialog-centered"
       modalBody={renderOnboardingBody()}
       modalFooter={renderOnboardingFooter()}
       key={step}
