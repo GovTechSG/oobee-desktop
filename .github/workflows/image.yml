@@ -275,6 +275,16 @@ jobs:
       #          | sed -E 's/^[[:space:]]*[0-9]+\) ([^"]+).*$/\1/')
       #     echo "id=$ID" >> $GITHUB_OUTPUT
 
+      - name: Warn if Apple signing secrets are missing
+        run: |
+          if [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ] || [ -z "$APPLE_TEAM_ID" ]; then
+            echo "::warning title=Unsigned macOS build::Apple signing secrets are missing. The macOS build will be ad-hoc signed and not notarized, and Gatekeeper will block it on other machines."
+          fi
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
       - name: Build for MacOS
         run: npm run make-mac
         env:

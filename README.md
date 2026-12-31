@@ -45,6 +45,8 @@ npm run make-mac
 This will create a folder in your repository in the _out_ folder.
 Enter and run the `Oobee.app` in the newly created folder in ../out.
 
+Without Apple signing credentials (`APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`), the build is signed ad-hoc and is not notarized. Such a build only runs on the Mac that built it: if you zip it and share it, macOS quarantines it and Gatekeeper reports "app is damaged" or "can't be opened". Release builds are signed and notarized in CI.
+
 ##### For Windows
 
 ```shell
